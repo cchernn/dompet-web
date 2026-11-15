@@ -22,12 +22,16 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card"
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 import { toast } from "@/lib/toast"
 import { createLocation } from "@/api/locations"
+import { COUNTRIES } from "@/lib/countries"
 import type { LocationInput } from "@/api/types"
+
+const countryOptions: ComboboxOption[] = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 
 const formSchema = z.object({
     type: z.enum(["physical", "online"]),
@@ -36,7 +40,12 @@ const formSchema = z.object({
         .max(255, { message: "Name must be less than 255 characters" }),
     google_maps_url: z.string().optional(),
     url: z.string().optional(),
+    country: z.string().optional(),
     visibility: z.enum(["private", "public"]),
+}).superRefine((data, ctx) => {
+    if (data.type === "physical" && !data.country) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Country is required for physical locations", path: ["country"] })
+    }
 })
 
 function LocationAddPage() {
@@ -49,6 +58,7 @@ function LocationAddPage() {
             name: "",
             google_maps_url: "",
             url: "",
+            country: "",
             visibility: "private",
         }
     })
@@ -66,7 +76,7 @@ function LocationAddPage() {
                 name: data.name,
                 is_public: data.visibility === "public",
                 ...(data.type === "physical"
-                    ? { google_maps_url: data.google_maps_url || undefined }
+                    ? { google_maps_url: data.google_maps_url || undefined, country: data.country }
                     : { url: data.url || undefined }),
             }
             await createLocation(body)
@@ -129,22 +139,43 @@ function LocationAddPage() {
                             )}
                         />
 
-                        {/* Conditional URL field, based on type */}
+                        {/* Conditional URL/Country fields, based on type */}
                         {type === "physical" ? (
-                            <FormField
-                                control={form.control}
-                                name="google_maps_url"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Google Maps URL</FormLabel>
-                                        <FormControl>
-                                            <Input type="url" placeholder="Google Maps URL" {...field} />
-                                        </FormControl>
-                                        <FormDescription />
-                                        <FormMessage>{errors.google_maps_url?.message}</FormMessage>
-                                    </FormItem>
-                                )}
-                            />
+                            <>
+                                <FormField
+                                    control={form.control}
+                                    name="google_maps_url"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Google Maps URL</FormLabel>
+                                            <FormControl>
+                                                <Input type="url" placeholder="Google Maps URL" {...field} />
+                                            </FormControl>
+                                            <FormDescription />
+                                            <FormMessage>{errors.google_maps_url?.message}</FormMessage>
+                                        </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="country"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Country</FormLabel>
+                                            <Combobox
+                                                options={countryOptions}
+                                                value={field.value || null}
+                                                onChange={field.onChange}
+                                                placeholder="Select a country"
+                                                searchPlaceholder="Search countries"
+                                                emptyText="No country found"
+                                            />
+                                            <FormDescription />
+                                            <FormMessage>{errors.country?.message}</FormMessage>
+                                        </FormItem>
+                                    )}
+                                />
+                            </>
                         ) : (
                             <FormField
                                 control={form.control}

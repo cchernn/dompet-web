@@ -50,6 +50,7 @@ import { listBudgets } from "@/api/budgets"
 import { listTransactionBudgets, linkBudget, unlinkBudget } from "@/api/transactionBudgets"
 import { listAccountLocations } from "@/api/accountLocations"
 import { CURRENCIES } from "@/lib/currencies"
+import { COUNTRIES } from "@/lib/countries"
 import type { Tag, Attachment, Budget, Transaction, TransactionPatch, TransactionType } from "@/api/types"
 
 // Filter-dropdown source: up to 1000 rows in one call (vs. the plain list
@@ -75,6 +76,18 @@ const formSchema = z.object({
     destination_account_id: z.string({ required_error: "Destination account is required" }).min(1, { message: "Destination account is required" }),
     source_location_id: z.string().nullable().optional(),
     destination_location_id: z.string().nullable().optional(),
+    // Only used (and required) when the respective *_location_id above is a
+    // not-yet-created location — the backend requires a country on any new
+    // physical location, and these inline-created ones are always physical.
+    source_location_country: z.string().optional(),
+    destination_location_country: z.string().optional(),
+}).superRefine((data, ctx) => {
+    if (isNewComboboxValue(data.source_location_id) && !data.source_location_country) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Country is required for a new location", path: ["source_location_country"] })
+    }
+    if (isNewComboboxValue(data.destination_location_id) && !data.destination_location_country) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Country is required for a new location", path: ["destination_location_country"] })
+    }
 })
 
 const TYPE_LABELS: Record<TransactionType, string> = {
@@ -218,6 +231,8 @@ function TransactionEditPage() {
                 destination_account_id: data.destination_account_id,
                 source_location_id: data.source_location_id ?? null,
                 destination_location_id: data.destination_location_id ?? null,
+                source_location_country: "",
+                destination_location_country: "",
             })
         } catch (error) {
             toast.error((error as Error).message)
@@ -270,6 +285,7 @@ function TransactionEditPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [transaction_id])
 
+    const countryOptions: ComboboxOption[] = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
     const accountOptions: ComboboxOption[] = accounts.map((a) => ({ value: a.id, label: a.name }))
     const categoryOptions: ComboboxOption[] = categories.map((c) => ({ value: c.id, label: c.name }))
 
@@ -280,8 +296,8 @@ function TransactionEditPage() {
             // leg's own (now-real) account id to link the new location to.
             const sourceAccountId = await resolveAccountId(data.source_account_id)
             const destinationAccountId = await resolveAccountId(data.destination_account_id)
-            const sourceLocationId = await resolveLocationId(data.source_location_id, sourceAccountId)
-            const destinationLocationId = await resolveLocationId(data.destination_location_id, destinationAccountId)
+            const sourceLocationId = await resolveLocationId(data.source_location_id, sourceAccountId, data.source_location_country)
+            const destinationLocationId = await resolveLocationId(data.destination_location_id, destinationAccountId, data.destination_location_country)
 
             const datePart = data.date.toLocaleDateString("en-CA", { timeZone: "Asia/Kuala_Lumpur" })
             const patch: TransactionPatch = {
@@ -612,6 +628,27 @@ function TransactionEditPage() {
                                             </FormItem>
                                         )}
                                     />
+
+                                    {isNewComboboxValue(form.watch("source_location_id")) && (
+                                        <FormField
+                                            control={form.control}
+                                            name="source_location_country"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>New Location&apos;s Country</FormLabel>
+                                                    <Combobox
+                                                        options={countryOptions}
+                                                        value={field.value || null}
+                                                        onChange={field.onChange}
+                                                        placeholder="Select a country"
+                                                        searchPlaceholder="Search countries"
+                                                        emptyText="No country found"
+                                                    />
+                                                    <FormMessage>{errors.source_location_country?.message}</FormMessage>
+                                                </FormItem>
+                                            )}
+                                        />
+                                    )}
                                 </div>
 
                                 <ArrowRight className="size-4 text-muted-foreground shrink-0 self-center rotate-90 sm:rotate-0" />
@@ -666,6 +703,27 @@ function TransactionEditPage() {
                                             </FormItem>
                                         )}
                                     />
+
+                                    {isNewComboboxValue(form.watch("destination_location_id")) && (
+                                        <FormField
+                                            control={form.control}
+                                            name="destination_location_country"
+                                            render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>New Location&apos;s Country</FormLabel>
+                                                    <Combobox
+                                                        options={countryOptions}
+                                                        value={field.value || null}
+                                                        onChange={field.onChange}
+                                                        placeholder="Select a country"
+                                                        searchPlaceholder="Search countries"
+                                                        emptyText="No country found"
+                                                    />
+                                                    <FormMessage>{errors.destination_location_country?.message}</FormMessage>
+                                                </FormItem>
+                                            )}
+                                        />
+                                    )}
                                 </div>
                             </div>
 

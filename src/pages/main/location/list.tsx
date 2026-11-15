@@ -299,7 +299,10 @@ function LocationListPage() {
                                             </div>
                                         </TableCell>
                                         <TableCell className="py-3">
-                                            <Badge variant="outline">{LOCATION_TYPE_LABELS[location.type]}</Badge>
+                                            <div className="flex items-center gap-1.5">
+                                                <Badge variant="outline">{LOCATION_TYPE_LABELS[location.type]}</Badge>
+                                                {location.country && <Badge variant="outline">{location.country}</Badge>}
+                                            </div>
                                         </TableCell>
                                         <TableCell className="py-3">
                                             {location.user_id == null ? (
@@ -328,6 +331,7 @@ function LocationListPage() {
                                 <div className="flex items-center gap-2">
                                     <div className="text-xl font-semibold">{selectedLocation.name}</div>
                                     <Badge variant="outline">{LOCATION_TYPE_LABELS[selectedLocation.type]}</Badge>
+                                    {selectedLocation.country && <Badge variant="outline">{selectedLocation.country}</Badge>}
                                     {selectedLocation.user_id == null ? (
                                         <Badge variant="outline">Public</Badge>
                                     ) : (

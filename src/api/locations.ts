@@ -11,8 +11,8 @@ export const listLocations = ({ page = 1, pageSize = 25, includeInactive = false
 // the backend) — there's no raised ceiling for a one-shot full fetch here.
 // user_id is an exact match, not an enum: pass the current user's id for
 // "mine", or the literal string "null" for public/shared rows.
-export const searchLocations = ({ page = 1, pageSize = 25, q, owner, type }: SearchParams & { owner?: string; type?: LocationType } = {}) =>
-    apiClient.get<LocationSearchResult[]>("/locations/search", { page, page_size: pageSize, q, user_id: owner, type })
+export const searchLocations = ({ page = 1, pageSize = 25, q, owner, type, country }: SearchParams & { owner?: string; type?: LocationType; country?: string } = {}) =>
+    apiClient.get<LocationSearchResult[]>("/locations/search", { page, page_size: pageSize, q, user_id: owner, type, country })
 
 export const getLocation = (locationId: string) => apiClient.get<Location>(`/locations/${locationId}`)
 

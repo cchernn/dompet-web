@@ -242,6 +242,8 @@ export interface LocationSearchResult {
     // locations, or if the owner hasn't created a profile yet.
     username?: string | null
     display_name?: string | null
+    // ISO 3166-1 alpha-2 code; null for online locations.
+    country?: string | null
 }
 
 // vw_attachments has no download_url (that's only ever generated for a
@@ -276,6 +278,9 @@ export interface Location {
     name: string
     google_maps_url?: string | null
     url?: string | null
+    // ISO 3166-1 alpha-2 code (e.g. "MY"). Required for physical locations,
+    // null for online ones.
+    country?: string | null
     is_active: boolean
     created_at: string
     updated_at: string
@@ -424,6 +429,9 @@ export interface LocationInput {
     name: string
     google_maps_url?: string | null
     url?: string | null
+    // ISO 3166-1 alpha-2 code. Required for physical locations (the backend
+    // rejects a physical location with none); ignored for online ones.
+    country?: string | null
     // Create-only — the backend doesn't support changing visibility via
     // update. Defaults to false (private to the creator) if omitted.
     is_public?: boolean

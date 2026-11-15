@@ -23,6 +23,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
 import { LoadingState } from "@/components/loading-state"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
@@ -30,7 +31,10 @@ import { z } from "zod"
 import { toast } from "@/lib/toast"
 import { getLocation, updateLocation } from "@/api/locations"
 import { useCurrentUserId, isOwnedBy } from "@/hooks/use-current-user-id"
+import { COUNTRIES } from "@/lib/countries"
 import type { Location, LocationPatch } from "@/api/types"
+
+const countryOptions: ComboboxOption[] = COUNTRIES.map((c) => ({ value: c.code, label: c.name }))
 
 const formSchema = z.object({
     type: z.enum(["physical", "online"]),
@@ -39,6 +43,11 @@ const formSchema = z.object({
         .max(255, { message: "Name must be less than 255 characters" }),
     google_maps_url: z.string().optional(),
     url: z.string().optional(),
+    country: z.string().optional(),
+}).superRefine((data, ctx) => {
+    if (data.type === "physical" && !data.country) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Country is required for physical locations", path: ["country"] })
+    }
 })
 
 function LocationEditPage() {
@@ -74,6 +83,7 @@ function LocationEditPage() {
                 name: data.name ?? "",
                 google_maps_url: data.google_maps_url ?? "",
                 url: data.url ?? "",
+                country: data.country ?? "",
             })
         } catch (error) {
             toast.error((error as Error).message)
@@ -97,6 +107,7 @@ function LocationEditPage() {
                 type: data.type,
                 google_maps_url: data.type === "physical" ? (data.google_maps_url || null) : null,
                 url: data.type === "online" ? (data.url || null) : null,
+                country: data.type === "physical" ? data.country : null,
             }
             if (data.name && data.name !== location?.name) {
                 body.name = data.name
@@ -176,22 +187,43 @@ function LocationEditPage() {
                                 )}
                             />
 
-                            {/* Conditional URL field, based on type */}
+                            {/* Conditional URL/Country fields, based on type */}
                             {type === "physical" ? (
-                                <FormField
-                                    control={form.control}
-                                    name="google_maps_url"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Google Maps URL</FormLabel>
-                                            <FormControl>
-                                                <Input type="url" placeholder="Google Maps URL" {...field} />
-                                            </FormControl>
-                                            <FormDescription />
-                                            <FormMessage>{errors.google_maps_url?.message}</FormMessage>
-                                        </FormItem>
-                                    )}
-                                />
+                                <>
+                                    <FormField
+                                        control={form.control}
+                                        name="google_maps_url"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Google Maps URL</FormLabel>
+                                                <FormControl>
+                                                    <Input type="url" placeholder="Google Maps URL" {...field} />
+                                                </FormControl>
+                                                <FormDescription />
+                                                <FormMessage>{errors.google_maps_url?.message}</FormMessage>
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="country"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Country</FormLabel>
+                                                <Combobox
+                                                    options={countryOptions}
+                                                    value={field.value || null}
+                                                    onChange={field.onChange}
+                                                    placeholder="Select a country"
+                                                    searchPlaceholder="Search countries"
+                                                    emptyText="No country found"
+                                                />
+                                                <FormDescription />
+                                                <FormMessage>{errors.country?.message}</FormMessage>
+                                            </FormItem>
+                                        )}
+                                    />
+                                </>
                             ) : (
                                 <FormField
                                     control={form.control}

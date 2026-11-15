@@ -14,10 +14,12 @@ export async function resolveAccountId(value: string): Promise<string> {
 // Same for a location field value — new locations default to "physical"
 // (no sensible default exists server-side, unlike accounts) and must be
 // linked to the leg's own account, same as any other account location.
-export async function resolveLocationId(value: string | null | undefined, accountId: string): Promise<string | null> {
+// Physical locations require a country server-side, so the caller must
+// collect one whenever `value` is a not-yet-created location.
+export async function resolveLocationId(value: string | null | undefined, accountId: string, country?: string | null): Promise<string | null> {
     if (!value) return null
     if (!isNewComboboxValue(value)) return value
-    const { data: location } = await createLocation({ name: comboboxNewValueName(value), type: "physical" })
+    const { data: location } = await createLocation({ name: comboboxNewValueName(value), type: "physical", country })
     await linkLocation(accountId, location.id)
     return location.id
 }
