@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react"
 import { useNavigate } from "react-router-dom"
 import { CalendarIcon, ArrowRight } from "lucide-react"
 import { toast } from "@/lib/toast"
@@ -133,11 +133,11 @@ function TransactionAddPage() {
     // Each leg's location must already be linked (via account_locations) to
     // that same leg's account — independently, not a shared/merged list —
     // so each side gets its own option fetch, scoped to its own account and
-    // refetched whenever that account changes. A previously-picked location
-    // is cleared if it falls outside the new set, but only on an actual
-    // account change (skipped on the very first run) so this can't wipe out
-    // a value the moment the effect first mounts.
-    const previousSourceAccountIdRef = useRef<string | undefined>(undefined)
+    // refetched whenever that account changes. Whatever location is
+    // currently selected is kept only if it's still valid for the new
+    // account; otherwise it defaults to that account's first linked
+    // location (alphabetical, per the backend's ordering), or clears if the
+    // account has none linked yet.
     useEffect(() => {
         // A brand-new (not-yet-created) account has no linked locations to
         // fetch — any location typed for it is necessarily a new one too.
@@ -151,14 +151,10 @@ function TransactionAddPage() {
             const options = data.map((location) => ({ value: location.id, label: location.name }))
             setSourceLocationOptions(options)
 
-            const previous = previousSourceAccountIdRef.current
-            if (previous !== undefined && previous !== sourceAccountId) {
-                const currentValue = form.getValues("source_location_id")
-                if (currentValue && !options.some((option) => option.value === currentValue)) {
-                    form.setValue("source_location_id", null)
-                }
+            const currentValue = form.getValues("source_location_id")
+            if (!currentValue || !options.some((option) => option.value === currentValue)) {
+                form.setValue("source_location_id", options[0]?.value ?? null)
             }
-            previousSourceAccountIdRef.current = sourceAccountId
         }).catch((error: Error) => toast.error(error.message))
         return () => {
             cancelled = true
@@ -166,7 +162,6 @@ function TransactionAddPage() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [sourceAccountId])
 
-    const previousDestinationAccountIdRef = useRef<string | undefined>(undefined)
     useEffect(() => {
         if (!destinationAccountId || isNewComboboxValue(destinationAccountId)) {
             setDestinationLocationOptions([])
@@ -178,14 +173,10 @@ function TransactionAddPage() {
             const options = data.map((location) => ({ value: location.id, label: location.name }))
             setDestinationLocationOptions(options)
 
-            const previous = previousDestinationAccountIdRef.current
-            if (previous !== undefined && previous !== destinationAccountId) {
-                const currentValue = form.getValues("destination_location_id")
-                if (currentValue && !options.some((option) => option.value === currentValue)) {
-                    form.setValue("destination_location_id", null)
-                }
+            const currentValue = form.getValues("destination_location_id")
+            if (!currentValue || !options.some((option) => option.value === currentValue)) {
+                form.setValue("destination_location_id", options[0]?.value ?? null)
             }
-            previousDestinationAccountIdRef.current = destinationAccountId
         }).catch((error: Error) => toast.error(error.message))
         return () => {
             cancelled = true

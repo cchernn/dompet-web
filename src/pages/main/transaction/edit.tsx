@@ -133,11 +133,13 @@ function TransactionEditPage() {
     // Each leg's location must already be linked (via account_locations) to
     // that same leg's account — independently, not a shared/merged list —
     // so each side gets its own option fetch, scoped to its own account and
-    // refetched whenever that account changes. A previously-picked location
-    // is cleared if it falls outside the new set, but only on an actual
-    // account change (skipped on the very first run, which is just this
+    // refetched whenever that account changes. On an actual account change,
+    // the current location defaults to the new account's first linked
+    // location (alphabetical, per the backend's ordering) unless it's
+    // already valid for that account. The very first run — this
     // transaction's own existing source/destination loading in via
-    // fetchTransaction's form.reset — that shouldn't wipe its own location).
+    // fetchTransaction's form.reset — is skipped so opening the edit page
+    // can't fill in a location the transaction didn't already have.
     const previousSourceAccountIdRef = useRef<string | undefined>(undefined)
     useEffect(() => {
         // A brand-new (not-yet-created) account has no linked locations to
@@ -155,8 +157,8 @@ function TransactionEditPage() {
             const previous = previousSourceAccountIdRef.current
             if (previous !== undefined && previous !== sourceAccountId) {
                 const currentValue = form.getValues("source_location_id")
-                if (currentValue && !options.some((option) => option.value === currentValue)) {
-                    form.setValue("source_location_id", null)
+                if (!currentValue || !options.some((option) => option.value === currentValue)) {
+                    form.setValue("source_location_id", options[0]?.value ?? null)
                 }
             }
             previousSourceAccountIdRef.current = sourceAccountId
@@ -182,8 +184,8 @@ function TransactionEditPage() {
             const previous = previousDestinationAccountIdRef.current
             if (previous !== undefined && previous !== destinationAccountId) {
                 const currentValue = form.getValues("destination_location_id")
-                if (currentValue && !options.some((option) => option.value === currentValue)) {
-                    form.setValue("destination_location_id", null)
+                if (!currentValue || !options.some((option) => option.value === currentValue)) {
+                    form.setValue("destination_location_id", options[0]?.value ?? null)
                 }
             }
             previousDestinationAccountIdRef.current = destinationAccountId
