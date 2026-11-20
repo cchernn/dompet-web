@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import type { DateRange } from "react-day-picker"
 import {
     FilePenLine, FilePlus, Ban, X, ArrowUp, ArrowDown, ArrowUpDown, Paperclip,
-    Tag as TagIcon, ArrowRight, SlidersHorizontal, CalendarIcon, PiggyBank, Receipt,
+    Tag as TagIcon, ArrowRight, SlidersHorizontal, CalendarIcon, PiggyBank, Receipt, Trash2, AlertTriangle,
 } from "lucide-react"
 import { toast } from "@/lib/toast"
 import { format, parse, startOfMonth } from "date-fns"
@@ -62,8 +62,9 @@ import { searchAccounts } from "@/api/accounts"
 import { searchTags } from "@/api/tags"
 import { searchBudgets } from "@/api/budgets"
 import { getAttachment } from "@/api/attachments"
+import { searchStagedTransactions, discardStagedTransaction } from "@/api/stagedTransactions"
 import type {
-    TransactionSearchResult, TransactionType,
+    TransactionSearchResult, TransactionType, StagedTransactionSearchResult,
 } from "@/api/types"
 
 // Filter dropdowns fetch every row in one call rather than paginating — the
@@ -156,11 +157,11 @@ function TransactionListPage() {
     // the URL isn't kept in sync with further filter changes after that.
     // Only the "tab" param stays synced (see setTab below).
     const [searchParams, setSearchParams] = useSearchParams()
-    const tab = searchParams.get("tab") === "list" ? "list" : "insights"
+    const tab = searchParams.get("tab") === "list" ? "list" : searchParams.get("tab") === "drafts" ? "drafts" : "insights"
     const setTab = (value: string) => {
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev)
-            if (value === "list") next.set("tab", "list")
+            if (value === "list" || value === "drafts") next.set("tab", value)
             else next.delete("tab")
             return next
         }, { replace: true })
@@ -351,6 +352,32 @@ function TransactionListPage() {
         }
     }
 
+    // Drafts tab — a separate data source/pagination from the main
+    // transactions list above, only ever showing status=draft (an
+    // approved/discarded one isn't something to resume from here).
+    const {
+        items: drafts,
+        page: draftsPage,
+        totalPages: draftsTotalPages,
+        totalCount: draftsTotalCount,
+        loading: draftsLoading,
+        nextPage: draftsNextPage,
+        previousPage: draftsPreviousPage,
+        reload: reloadDrafts,
+    } = usePaginatedList(({ page, pageSize }) => searchStagedTransactions({ page, pageSize, status: "draft" }))
+
+    const handleResumeDraft = (draft: StagedTransactionSearchResult) => navigate(`/transactions/add?draft=${draft.id}`)
+
+    const handleDiscardDraft = async (draft: StagedTransactionSearchResult) => {
+        try {
+            await discardStagedTransaction(draft.id)
+            toast.success("Draft discarded")
+            reloadDrafts()
+        } catch (error) {
+            toast.error((error as Error).message)
+        }
+    }
+
     return (
         <div className="min-h-svh m-2">
             <div className="flex items-baseline gap-3 m-2">
@@ -363,10 +390,12 @@ function TransactionListPage() {
                     <TabsList>
                         <TabsTrigger value="insights">Insights</TabsTrigger>
                         <TabsTrigger value="list">List</TabsTrigger>
+                        <TabsTrigger value="drafts">Drafts{draftsTotalCount > 0 && ` (${draftsTotalCount})`}</TabsTrigger>
                     </TabsList>
                 </Tabs>
             </div>
 
+            {tab !== "drafts" && (
             <Card className="p-4 m-2 rounded-2xl shadow-md border">
                 <div className="flex flex-wrap items-end gap-4">
                     <div className="flex flex-col gap-1">
@@ -503,6 +532,7 @@ function TransactionListPage() {
                     </div>
                 )}
             </Card>
+            )}
 
             {tab === "insights" && (
                 <div className="m-2">
@@ -689,6 +719,103 @@ function TransactionListPage() {
                                         </TableCell>
                                         <TableCell className="text-right align-top">
                                             <AmountDisplay transaction={tx} />
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+                </div>
+            </Card>
+            )}
+
+            {tab === "drafts" && (
+            <Card className="p-6 rounded-2xl shadow-md border">
+                <div className="overflow-x-auto w-full">
+                    {draftsLoading ? (
+                        <LoadingState />
+                    ) : drafts.length === 0 ? (
+                        <div className="h-20 flex text-center items-center justify-center w-full">
+                            <h2>No Drafts Available</h2>
+                        </div>
+                    ) : (
+                        <Table className="min-w-full">
+                            <TableCaption>
+                                <Pagination>
+                                    <PaginationContent>
+                                        <PaginationItem>
+                                            <PaginationPrevious
+                                                onClick={draftsPreviousPage}
+                                                className={draftsPage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                                            />
+                                        </PaginationItem>
+                                        <PaginationItem>
+                                            <PaginationLink className="font-bold text-primary cursor-default">
+                                                {draftsPage} / {draftsTotalPages}
+                                            </PaginationLink>
+                                        </PaginationItem>
+                                        <PaginationItem>
+                                            <PaginationNext
+                                                onClick={draftsNextPage}
+                                                className={draftsPage >= draftsTotalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                                            />
+                                        </PaginationItem>
+                                    </PaginationContent>
+                                </Pagination>
+                            </TableCaption>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="font-semibold text-sm text-muted-foreground">Name</TableHead>
+                                    <TableHead className="font-semibold text-sm text-muted-foreground">Type</TableHead>
+                                    <TableHead className="font-semibold text-sm text-muted-foreground">Amount</TableHead>
+                                    <TableHead className="font-semibold text-sm text-muted-foreground"></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {drafts.map((draft) => (
+                                    <TableRow
+                                        key={draft.id}
+                                        className="cursor-pointer"
+                                        tabIndex={0}
+                                        role="button"
+                                        onClick={() => handleResumeDraft(draft)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter" || e.key === " ") {
+                                                e.preventDefault()
+                                                handleResumeDraft(draft)
+                                            }
+                                        }}
+                                    >
+                                        <TableCell className="py-3">
+                                            <div className="flex flex-col gap-0.5 min-w-0">
+                                                <span className="font-medium truncate">{draft.name || <span className="text-muted-foreground italic">Unnamed</span>}</span>
+                                                {draft.datetime && (
+                                                    <span className="text-xs text-muted-foreground">{format(new Date(draft.datetime), "d MMM yyyy")}</span>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="py-3">
+                                            {draft.type ? <Badge variant="outline">{TYPE_LABELS[draft.type]}</Badge> : <span className="text-muted-foreground text-sm">—</span>}
+                                        </TableCell>
+                                        <TableCell className="py-3">
+                                            {draft.amount && draft.type ? (
+                                                <AmountDisplay transaction={{ type: draft.type, amount: draft.amount, currency: draft.currency ?? "" }} />
+                                            ) : (
+                                                <span className="text-muted-foreground text-sm">—</span>
+                                            )}
+                                            {!draft.is_complete && (
+                                                <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                                                    <AlertTriangle className="size-3" />Incomplete
+                                                </div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                                            <Alert
+                                                button_text={<><Trash2 />Discard</>}
+                                                title="Discard Draft"
+                                                description="This keeps the draft as a record (status: discarded) but it can no longer be resumed."
+                                                action={() => handleDiscardDraft(draft)}
+                                            />
                                         </TableCell>
                                     </TableRow>
                                 ))}

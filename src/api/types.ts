@@ -692,6 +692,132 @@ export interface StatementAttachmentLink {
     created_at: string
 }
 
+export type StagedTransactionStatus = "draft" | "approved" | "discarded"
+// 'import' exists server-side but is reserved for a later phase -- the API
+// doesn't accept it yet.
+export type StagedTransactionOrigin = "manual" | "suggestion"
+
+export interface StagedTransactionInput {
+    // Defaults to "suggestion" if origin_transaction_id is given, else "manual".
+    origin?: StagedTransactionOrigin
+    // Records the transaction a suggestion-sourced draft was copied from;
+    // also inherits its tags/budgets unless tag_ids/budget_ids are given.
+    origin_transaction_id?: string
+    // Every field below is optional -- a draft can be saved half-filled;
+    // completeness is only checked on approve.
+    name?: string | null
+    type?: TransactionType | null
+    amount?: number | null
+    currency_code?: string | null
+    category_id?: string | null
+    source_account_id?: string | null
+    destination_account_id?: string | null
+    // Each independently must already be linked to its own leg's account,
+    // same rule as Transaction.
+    source_location_id?: string | null
+    destination_location_id?: string | null
+    datetime?: string | null
+    notes?: string | null
+    // Sent as full lists -- a key that's present replaces that set
+    // wholesale; a key left out leaves the existing links untouched.
+    tag_ids?: string[]
+    budget_ids?: string[]
+    attachment_ids?: string[]
+}
+// origin/origin_transaction_id are create-only -- not in the backend's
+// updatable field set.
+export type StagedTransactionPatch = Partial<Omit<StagedTransactionInput, "origin" | "origin_transaction_id">>
+
+export interface StagedTransaction {
+    id: string
+    user_id: string
+    status: StagedTransactionStatus
+    origin: StagedTransactionOrigin
+    origin_transaction_id?: string | null
+    // The real transaction this draft became, once approved.
+    approved_transaction_id?: string | null
+    name?: string | null
+    type?: TransactionType | null
+    amount?: string | null
+    currency_code?: string | null
+    category_id?: string | null
+    source_account_id?: string | null
+    destination_account_id?: string | null
+    source_location_id?: string | null
+    destination_location_id?: string | null
+    datetime?: string | null
+    // Staging-only working note -- deliberately not carried onto the real
+    // transaction when approved.
+    notes?: string | null
+    tag_ids: string[]
+    budget_ids: string[]
+    attachment_ids: string[]
+    created_at: string
+    updated_at: string
+}
+
+// Shape of a row from GET /staged-transactions/search (dompet.vw_staged_transactions).
+export interface StagedTransactionSearchResult {
+    id: string
+    status: StagedTransactionStatus
+    origin: StagedTransactionOrigin
+    origin_transaction_id?: string | null
+    approved_transaction_id?: string | null
+    name?: string | null
+    type?: TransactionType | null
+    amount?: string | null
+    currency?: string | null
+    category?: string | null
+    category_id?: string | null
+    source_account?: string | null
+    source_account_id?: string | null
+    destination_account?: string | null
+    destination_account_id?: string | null
+    source_location?: string | null
+    destination_location?: string | null
+    datetime?: string | null
+    notes?: string | null
+    // Field names still blocking approval (e.g. "amount", "datetime").
+    missing_fields: string[]
+    is_complete: boolean
+    created_at: string
+    updated_at: string
+}
+
+// Row from GET /transactions/suggestions (dompet.vw_transaction_suggestions)
+// -- not a stored resource, just a ranked grouping of past transactions
+// sharing name/type/currency/category/both accounts. origin_transaction_id
+// is the group's most recent transaction; open the add page with
+// ?from=<id> to prefill a new transaction from it.
+export interface TransactionSuggestion {
+    name: string
+    type: TransactionType
+    currency: string
+    category_id?: string | null
+    category?: string | null
+    source_account_id: string
+    source_account: string
+    destination_account_id: string
+    destination_account: string
+    source_location_id?: string | null
+    destination_location_id?: string | null
+    // The most common amount across the pattern's past uses.
+    typical_amount: string
+    // The amount of the most recent use.
+    last_amount: string
+    times_used: number
+    used_last_90d: number
+    last_used: string
+    // Past uses around this time of day on the same kind of day; 0 when no
+    // tz_offset was passed to the search.
+    time_matches: number
+    // Recency-weighted frequency.
+    score: number
+    // score with the time-of-day boost applied -- what results are sorted by.
+    ranked_score: number
+    origin_transaction_id: string
+}
+
 export interface Notification {
     id: string
     user_id: string
