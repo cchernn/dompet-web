@@ -1,12 +1,11 @@
 import { useMemo, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import type { DateRange } from "react-day-picker"
 import {
     FilePenLine, FilePlus, Ban, X, ArrowUp, ArrowDown, ArrowUpDown, Paperclip,
-    Tag as TagIcon, ArrowRight, SlidersHorizontal, CalendarIcon, PiggyBank, Receipt, Trash2, AlertTriangle,
+    Tag as TagIcon, ArrowRight, PiggyBank, Receipt, Trash2, AlertTriangle,
 } from "lucide-react"
 import { toast } from "@/lib/toast"
-import { format, parse, startOfMonth } from "date-fns"
+import { format, startOfMonth } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
@@ -35,7 +34,6 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
-import { Calendar } from "@/components/ui/calendar"
 import {
     Sheet,
     SheetContent,
@@ -49,9 +47,14 @@ import { Badge } from "@/components/ui/badge"
 import { UserBadge } from "@/components/user-badge"
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { DateRangeFilter } from "@/components/date-range-filter"
+import { FiltersPopover } from "@/components/filters-popover"
+import { FilterChips, type FilterChip } from "@/components/filter-chips"
 import { TransactionInsights } from "./insights"
 import Alert from "@/lib/alertDialog"
 import { cn } from "@/lib/utils"
+import { ALL, FILTER_OPTIONS_PAGE_SIZE } from "@/lib/filterConstants"
+import { formatDateRangeLabel } from "@/lib/dateFilters"
 import { AmountDisplay } from "@/components/amount-display"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
 import { useCachedResource } from "@/hooks/use-cached-resource"
@@ -66,13 +69,6 @@ import { searchStagedTransactions, discardStagedTransaction } from "@/api/staged
 import type {
     TransactionSearchResult, TransactionType, StagedTransactionSearchResult,
 } from "@/api/types"
-
-// Filter dropdowns fetch every row in one call rather than paginating — the
-// */search endpoints for these four resources raise the page-size ceiling to
-// 1000 (vs. the normal list endpoints' 100) specifically for this use case.
-const FILTER_OPTIONS_PAGE_SIZE = 1000
-
-const ALL = "__all__"
 
 const TYPE_LABELS: Record<TransactionType, string> = {
     expenditure: "Expenditure",
@@ -93,24 +89,6 @@ interface Filters {
 
 const EMPTY_FILTERS: Filters = {
     from: "", to: "", category: "", type: "", source: "", destination: "", tags: "", budgets: "",
-}
-
-// A stored "YYYY-MM-DD" string must never go through `new Date(str)` — that
-// parses as UTC midnight and can render as the wrong local day. Build the
-// Date from its literal year/month/day components instead.
-const parseFilterDate = (value?: string) => (value ? parse(value, "yyyy-MM-dd", new Date()) : undefined)
-
-function formatDateRangeLabel(from?: string, to?: string) {
-    const fromDate = parseFilterDate(from)
-    const toDate = parseFilterDate(to)
-    if (!fromDate && !toDate) return "All dates"
-    if (fromDate && toDate) {
-        return fromDate.getFullYear() === toDate.getFullYear()
-            ? `${format(fromDate, "d MMM")} – ${format(toDate, "d MMM yyyy")}`
-            : `${format(fromDate, "d MMM yyyy")} – ${format(toDate, "d MMM yyyy")}`
-    }
-    if (fromDate) return `From ${format(fromDate, "d MMM yyyy")}`
-    return `Until ${format(toDate!, "d MMM yyyy")}`
 }
 
 type SortColumn = "date" | "amount"
@@ -187,8 +165,6 @@ function TransactionListPage() {
         tags: searchParams.get("tags") ?? "",
         budgets: searchParams.get("budgets") ?? "",
     }))
-    const [dateRangeOpen, setDateRangeOpen] = useState(false)
-    const [extraFiltersOpen, setExtraFiltersOpen] = useState(false)
     const [sheetOpen, setSheetOpen] = useState(false)
     const [selectedTransaction, setSelectedTransaction] = useState<TransactionSearchResult | null>(null)
 
@@ -240,40 +216,21 @@ function TransactionListPage() {
     // react-day-picker's range onSelect fires once with {from, to: undefined}
     // after the first click, then {from, to} after the second — don't reload
     // on the half-picked state (wasted request, flashes the table).
-    const handleDateRangeSelect = (range: DateRange | undefined) => {
-        setFilters((prev) => ({
-            ...prev,
-            from: range?.from ? format(range.from, "yyyy-MM-dd") : "",
-            to: range?.to ? format(range.to, "yyyy-MM-dd") : "",
-        }))
-        if (!range?.from || range?.to) {
+    const handleDateChange = (from: string, to: string) => {
+        setFilters((prev) => ({ ...prev, from, to }))
+        if (!from || to) {
             setPage(1)
             reload()
         }
-        if (range?.from && range?.to) setDateRangeOpen(false)
-    }
-
-    const clearDateRange = () => {
-        setFilters((prev) => ({ ...prev, from: "", to: "" }))
-        setPage(1)
-        reload()
-        setDateRangeOpen(false)
     }
 
     const hasFilters = filters.from || filters.to || filters.category || filters.type
         || filters.source || filters.destination || filters.tags || filters.budgets
 
-    interface Chip {
-        key: string
-        label: string
-        value: string
-        onRemove: () => void
-    }
-
-    const chips: Chip[] = (
+    const chips: FilterChip[] = (
         [
             (filters.from || filters.to) && {
-                key: "date", label: "Date", value: formatDateRangeLabel(filters.from, filters.to), onRemove: clearDateRange,
+                key: "date", label: "Date", value: formatDateRangeLabel(filters.from, filters.to), onRemove: () => handleDateChange("", ""),
             },
             filters.category && { key: "category", label: "Category", value: filters.category, onRemove: () => updateFilter("category", "") },
             filters.type && { key: "type", label: "Type", value: TYPE_LABELS[filters.type as TransactionType], onRemove: () => updateFilter("type", "") },
@@ -281,8 +238,8 @@ function TransactionListPage() {
             filters.destination && { key: "destination", label: "Destination", value: filters.destination, onRemove: () => updateFilter("destination", "") },
             filters.tags && { key: "tags", label: "Tags", value: filters.tags, onRemove: () => updateFilter("tags", "") },
             filters.budgets && { key: "budgets", label: "Budget", value: filters.budgets, onRemove: () => updateFilter("budgets", "") },
-        ] as (Chip | "" | false)[]
-    ).filter((chip): chip is Chip => Boolean(chip))
+        ] as (FilterChip | "" | false)[]
+    ).filter((chip): chip is FilterChip => Boolean(chip))
 
     const accountOptions: ComboboxOption[] = [{ value: ALL, label: "Any" }, ...accounts.map((a) => ({ value: a.name, label: a.name }))]
     const tagOptions: ComboboxOption[] = [{ value: ALL, label: "Any" }, ...tags.map((t) => ({ value: t.name, label: t.name }))]
@@ -398,119 +355,88 @@ function TransactionListPage() {
             {tab !== "drafts" && (
             <Card className="p-4 m-2 rounded-2xl shadow-md border">
                 <div className="flex flex-wrap items-end gap-4">
-                    <div className="flex flex-col gap-1">
-                        <Label>Date</Label>
-                        <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
-                            <PopoverTrigger asChild>
-                                <Button type="button" variant="outline" className="w-64 justify-start font-normal">
-                                    <CalendarIcon className="size-4" />
-                                    {formatDateRangeLabel(filters.from, filters.to)}
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent align="start" className="w-auto p-0">
-                                <Calendar
-                                    mode="range"
-                                    selected={{ from: parseFilterDate(filters.from), to: parseFilterDate(filters.to) }}
-                                    onSelect={handleDateRangeSelect}
-                                    defaultMonth={parseFilterDate(filters.from) ?? new Date()}
-                                    initialFocus
-                                />
-                                <div className="p-2 border-t flex justify-end">
-                                    <Button type="button" variant="ghost" size="sm" onClick={clearDateRange}>Clear</Button>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
+                    <DateRangeFilter label="Date" from={filters.from} to={filters.to} onChange={handleDateChange} />
 
-                    <Popover open={extraFiltersOpen} onOpenChange={setExtraFiltersOpen}>
-                        <PopoverTrigger asChild>
-                            <Button type="button" variant="outline">
-                                <SlidersHorizontal />Filters
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent align="start" className="w-80">
-                            <div className="flex flex-col gap-3">
-                                <div className="flex flex-col gap-1">
-                                    <Label>Category</Label>
-                                    <Select
-                                        value={filters.category || ALL}
-                                        onValueChange={(value) => updateFilter("category", value === ALL ? "" : value)}
-                                    >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue placeholder="All categories" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value={ALL}>All categories</SelectItem>
-                                            {categories.map((c) => (
-                                                <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <Label>Type</Label>
-                                    <Select
-                                        value={filters.type || ALL}
-                                        onValueChange={(value) => updateFilter("type", value === ALL ? "" : value)}
-                                    >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue placeholder="All types" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value={ALL}>All types</SelectItem>
-                                            {(Object.entries(TYPE_LABELS) as [TransactionType, string][]).map(([value, label]) => (
-                                                <SelectItem key={value} value={value}>{label}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <Label>Source</Label>
-                                    <Combobox
-                                        options={accountOptions}
-                                        value={filters.source || ALL}
-                                        onChange={(value) => updateFilter("source", value === ALL ? "" : value)}
-                                        placeholder="Any source"
-                                        searchPlaceholder="Search accounts"
-                                        emptyText="No account found"
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <Label>Destination</Label>
-                                    <Combobox
-                                        options={accountOptions}
-                                        value={filters.destination || ALL}
-                                        onChange={(value) => updateFilter("destination", value === ALL ? "" : value)}
-                                        placeholder="Any destination"
-                                        searchPlaceholder="Search accounts"
-                                        emptyText="No account found"
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <Label>Tags</Label>
-                                    <Combobox
-                                        options={tagOptions}
-                                        value={filters.tags || ALL}
-                                        onChange={(value) => updateFilter("tags", value === ALL ? "" : value)}
-                                        placeholder="Any tags"
-                                        searchPlaceholder="Search tags"
-                                        emptyText="No tag found"
-                                    />
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <Label>Budget</Label>
-                                    <Combobox
-                                        options={budgetOptions}
-                                        value={filters.budgets || ALL}
-                                        onChange={(value) => updateFilter("budgets", value === ALL ? "" : value)}
-                                        placeholder="Any budget"
-                                        searchPlaceholder="Search budgets"
-                                        emptyText="No budget found"
-                                    />
-                                </div>
-                            </div>
-                        </PopoverContent>
-                    </Popover>
+                    <FiltersPopover>
+                        <div className="flex flex-col gap-1">
+                            <Label>Category</Label>
+                            <Select
+                                value={filters.category || ALL}
+                                onValueChange={(value) => updateFilter("category", value === ALL ? "" : value)}
+                            >
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="All categories" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL}>All categories</SelectItem>
+                                    {categories.map((c) => (
+                                        <SelectItem key={c.id} value={c.name}>{c.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Type</Label>
+                            <Select
+                                value={filters.type || ALL}
+                                onValueChange={(value) => updateFilter("type", value === ALL ? "" : value)}
+                            >
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="All types" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL}>All types</SelectItem>
+                                    {(Object.entries(TYPE_LABELS) as [TransactionType, string][]).map(([value, label]) => (
+                                        <SelectItem key={value} value={value}>{label}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Source</Label>
+                            <Combobox
+                                options={accountOptions}
+                                value={filters.source || ALL}
+                                onChange={(value) => updateFilter("source", value === ALL ? "" : value)}
+                                placeholder="Any source"
+                                searchPlaceholder="Search accounts"
+                                emptyText="No account found"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Destination</Label>
+                            <Combobox
+                                options={accountOptions}
+                                value={filters.destination || ALL}
+                                onChange={(value) => updateFilter("destination", value === ALL ? "" : value)}
+                                placeholder="Any destination"
+                                searchPlaceholder="Search accounts"
+                                emptyText="No account found"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Tags</Label>
+                            <Combobox
+                                options={tagOptions}
+                                value={filters.tags || ALL}
+                                onChange={(value) => updateFilter("tags", value === ALL ? "" : value)}
+                                placeholder="Any tags"
+                                searchPlaceholder="Search tags"
+                                emptyText="No tag found"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Budget</Label>
+                            <Combobox
+                                options={budgetOptions}
+                                value={filters.budgets || ALL}
+                                onChange={(value) => updateFilter("budgets", value === ALL ? "" : value)}
+                                placeholder="Any budget"
+                                searchPlaceholder="Search budgets"
+                                emptyText="No budget found"
+                            />
+                        </div>
+                    </FiltersPopover>
 
                     {hasFilters && (
                         <Button type="button" variant="outline" onClick={clearFilters}>
@@ -519,18 +445,7 @@ function TransactionListPage() {
                     )}
                 </div>
 
-                {chips.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                        {chips.map((chip) => (
-                            <Badge key={chip.key} variant="secondary" className="gap-1 pr-1">
-                                <span className="text-muted-foreground">{chip.label}:</span> {chip.value}
-                                <button type="button" onClick={chip.onRemove} className="ml-1 hover:text-destructive">
-                                    <X className="size-3" />
-                                </button>
-                            </Badge>
-                        ))}
-                    </div>
-                )}
+                <FilterChips chips={chips} />
             </Card>
             )}
 

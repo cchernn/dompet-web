@@ -40,12 +40,15 @@ import {
 import { LoadingState } from "@/components/loading-state"
 import { Badge } from "@/components/ui/badge"
 import { UserBadge } from "@/components/user-badge"
+import { FiltersPopover } from "@/components/filters-popover"
+import { FilterChips, type FilterChip } from "@/components/filter-chips"
 import { toast } from "@/lib/toast"
 import Alert from "@/lib/alertDialog"
 import authService from "@/lib/authService"
 import { isOwnedBy } from "@/hooks/use-current-user-id"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
 import { searchLocations, deleteLocation, getLocation } from "@/api/locations"
+import { ALL } from "@/lib/filterConstants"
 import type { LocationSearchResult, LocationType } from "@/api/types"
 
 const LOCATION_TYPE_LABELS = {
@@ -53,7 +56,10 @@ const LOCATION_TYPE_LABELS = {
     online: "Online",
 }
 
-const ALL = "__all__"
+const OWNER_LABELS: Record<"mine" | "public", string> = {
+    mine: "Mine",
+    public: "Public",
+}
 
 function LocationListPage() {
     const navigate = useNavigate()
@@ -169,6 +175,14 @@ function LocationListPage() {
 
     const hasFilters = search || owner || type
 
+    const chips: FilterChip[] = (
+        [
+            search && { key: "search", label: "Search", value: search, onRemove: () => setSearch("") },
+            type && { key: "type", label: "Type", value: LOCATION_TYPE_LABELS[type as LocationType], onRemove: () => updateType(ALL) },
+            owner && { key: "owner", label: "Owner", value: OWNER_LABELS[owner as "mine" | "public"], onRemove: () => updateOwner(ALL) },
+        ] as (FilterChip | "" | false)[]
+    ).filter((chip): chip is FilterChip => Boolean(chip))
+
     return (
         <div className="min-h-svh m-2">
             <div className="flex items-baseline gap-3 m-2">
@@ -206,19 +220,21 @@ function LocationListPage() {
                         </Select>
                     </div>
 
-                    <div className="flex flex-col gap-1">
-                        <Label>Owner</Label>
-                        <Select value={owner || ALL} onValueChange={updateOwner}>
-                            <SelectTrigger className="w-32">
-                                <SelectValue placeholder="All" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value={ALL}>All</SelectItem>
-                                <SelectItem value="mine" disabled={!currentUserId}>Mine</SelectItem>
-                                <SelectItem value="public">Public</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    <FiltersPopover>
+                        <div className="flex flex-col gap-1">
+                            <Label>Owner</Label>
+                            <Select value={owner || ALL} onValueChange={updateOwner}>
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="All" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={ALL}>All</SelectItem>
+                                    <SelectItem value="mine" disabled={!currentUserId}>Mine</SelectItem>
+                                    <SelectItem value="public">Public</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </FiltersPopover>
 
                     {hasFilters && (
                         <Button type="button" variant="outline" onClick={clearFilters}>
@@ -226,6 +242,8 @@ function LocationListPage() {
                         </Button>
                     )}
                 </div>
+
+                <FilterChips chips={chips} />
             </Card>
 
             <Card className="p-6 rounded-2xl shadow-md border">
