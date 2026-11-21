@@ -1,3 +1,5 @@
+export { default as BillsIndexPage } from "./index-page"
+export { default as BillGroupListPage } from "./group-list"
 export { default as BillListPage } from "./list"
 export { default as BillEditPage } from "./edit"
 export { default as BillAddPage } from "./add"

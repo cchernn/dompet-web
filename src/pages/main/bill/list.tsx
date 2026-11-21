@@ -1,10 +1,9 @@
 import { useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import type { DateRange } from "react-day-picker"
 import {
-    FilePlus, X, CalendarIcon, Trash2, Repeat, Paperclip, FilePenLine, AlertTriangle, ArrowLeftRight,
+    FilePlus, X, Trash2, Repeat, Paperclip, FilePenLine, AlertTriangle, ArrowLeftRight, ArrowLeft,
 } from "lucide-react"
-import { format, parse, startOfMonth } from "date-fns"
+import { format, parse } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import {
@@ -26,7 +25,6 @@ import {
     PaginationPrevious,
 } from "@/components/ui/pagination"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
-import { Calendar } from "@/components/ui/calendar"
 import {
     Sheet,
     SheetContent,
@@ -39,6 +37,9 @@ import { Input } from "@/components/ui/input"
 import { LoadingState } from "@/components/loading-state"
 import { Badge } from "@/components/ui/badge"
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
+import { DateRangeFilter } from "@/components/date-range-filter"
+import { FiltersPopover } from "@/components/filters-popover"
+import { FilterChips, type FilterChip } from "@/components/filter-chips"
 import Alert from "@/lib/alertDialog"
 import { toast } from "@/lib/toast"
 import { searchBills, deleteBill } from "@/api/bills"
@@ -49,10 +50,9 @@ import { cn } from "@/lib/utils"
 import { usePaginatedList } from "@/hooks/use-paginated-list"
 import { useCachedResource } from "@/hooks/use-cached-resource"
 import { CURRENCIES } from "@/lib/currencies"
+import { ALL, FILTER_OPTIONS_PAGE_SIZE } from "@/lib/filterConstants"
+import { formatDateRangeLabel } from "@/lib/dateFilters"
 import type { BillSearchResult, BillStatus } from "@/api/types"
-
-const FILTER_OPTIONS_PAGE_SIZE = 1000
-const ALL = "__all__"
 
 const STATUS_LABELS: Record<BillStatus, string> = {
     unpaid: "Unpaid",
@@ -78,26 +78,16 @@ interface Filters {
 
 const EMPTY_FILTERS: Filters = { q: "", category: "", account: "", status: "", recurring: "", from: "", to: "" }
 
-const parseFilterDate = (value?: string) => (value ? parse(value, "yyyy-MM-dd", new Date()) : undefined)
-
-function formatDateRangeLabel(from?: string, to?: string) {
-    const fromDate = parseFilterDate(from)
-    const toDate = parseFilterDate(to)
-    if (!fromDate && !toDate) return "All bill dates"
-    if (fromDate && toDate) {
-        return fromDate.getFullYear() === toDate.getFullYear()
-            ? `${format(fromDate, "d MMM")} – ${format(toDate, "d MMM yyyy")}`
-            : `${format(fromDate, "d MMM yyyy")} – ${format(toDate, "d MMM yyyy")}`
-    }
-    if (fromDate) return `From ${format(fromDate, "d MMM yyyy")}`
-    return `Until ${format(toDate!, "d MMM yyyy")}`
-}
-
 function BillListPage() {
     const navigate = useNavigate()
     const [sheetOpen, setSheetOpen] = useState(false)
     const [selectedBill, setSelectedBill] = useState<BillSearchResult | null>(null)
     const [searchParams, setSearchParams] = useSearchParams()
+    // Set when drilled in from a group on /bills -- scopes this page to one
+    // series' occurrences, or (since /bills/search has no single-id filter)
+    // to one specific one-off bill, filtered out of a full fetch client-side.
+    const seriesId = searchParams.get("series_id") ?? undefined
+    const billId = searchParams.get("bill_id") ?? undefined
 
     const { data: categoriesData } = useCachedResource("categories:search", () => searchCategories({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const { data: accountsData } = useCachedResource("accounts:search", () => searchAccounts({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
@@ -114,8 +104,6 @@ function BillListPage() {
         ...EMPTY_FILTERS,
         q: searchParams.get("q") ?? "",
     }))
-    const [dateRangeOpen, setDateRangeOpen] = useState(false)
-
     const {
         items: bills,
         loading,
@@ -126,16 +114,27 @@ function BillListPage() {
         nextPage,
         previousPage,
         reload,
-    } = usePaginatedList(({ page, pageSize }) => searchBills({
-        page, pageSize,
-        q: filters.q || undefined,
-        category: filters.category || undefined,
-        account: filters.account || undefined,
-        status: filters.status || undefined,
-        isRecurring: filters.recurring === "" ? undefined : filters.recurring === "true",
-        from: filters.from || undefined,
-        to: filters.to || undefined,
-    }))
+    } = usePaginatedList(({ page, pageSize }) => {
+        if (billId) {
+            // No id filter on /bills/search -- fetch a full page and pick
+            // out the one bill this group refers to.
+            return searchBills({ page: 1, pageSize: FILTER_OPTIONS_PAGE_SIZE }).then(({ data, metadata }) => {
+                const match = data.filter((b) => b.id === billId)
+                return { data: match, metadata: { ...metadata, page: 1, page_size: match.length, total_count: match.length, total_pages: 1 } }
+            })
+        }
+        return searchBills({
+            page, pageSize,
+            q: filters.q || undefined,
+            category: filters.category || undefined,
+            account: filters.account || undefined,
+            status: filters.status || undefined,
+            isRecurring: filters.recurring === "" ? undefined : filters.recurring === "true",
+            from: filters.from || undefined,
+            to: filters.to || undefined,
+            seriesId,
+        })
+    })
 
     const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
         setFilters((prev) => ({ ...prev, [key]: value }))
@@ -143,20 +142,8 @@ function BillListPage() {
         reload()
     }
 
-    const handleDateRangeSelect = (range: DateRange | undefined) => {
-        setFilters((prev) => ({
-            ...prev,
-            from: range?.from ? format(range.from, "yyyy-MM-dd") : "",
-            to: range?.to ? format(range.to, "yyyy-MM-dd") : "",
-        }))
-        if (range?.from && range?.to) setDateRangeOpen(false)
-        setPage(1)
-        reload()
-    }
-
-    const clearDateRange = () => {
-        setFilters((prev) => ({ ...prev, from: "", to: "" }))
-        setDateRangeOpen(false)
+    const handleDateChange = (from: string, to: string) => {
+        setFilters((prev) => ({ ...prev, from, to }))
         setPage(1)
         reload()
     }
@@ -170,25 +157,18 @@ function BillListPage() {
 
     const hasFilters = filters.q || filters.category || filters.account || filters.status || filters.recurring || filters.from || filters.to
 
-    interface Chip {
-        key: string
-        label: string
-        value: string
-        onRemove: () => void
-    }
-
-    const chips: Chip[] = (
+    const chips: FilterChip[] = (
         [
+            (filters.from || filters.to) && {
+                key: "date", label: "Bill Date", value: formatDateRangeLabel(filters.from, filters.to, "All bill dates"), onRemove: () => handleDateChange("", ""),
+            },
             filters.q && { key: "q", label: "Name", value: filters.q, onRemove: () => updateFilter("q", "") },
             filters.category && { key: "category", label: "Category", value: filters.category, onRemove: () => updateFilter("category", "") },
             filters.account && { key: "account", label: "Account", value: filters.account, onRemove: () => updateFilter("account", "") },
             filters.status && { key: "status", label: "Status", value: STATUS_LABELS[filters.status as BillStatus], onRemove: () => updateFilter("status", "") },
             filters.recurring && { key: "recurring", label: "Recurring", value: filters.recurring === "true" ? "Yes" : "No", onRemove: () => updateFilter("recurring", "") },
-            (filters.from || filters.to) && {
-                key: "date", label: "Bill Date", value: formatDateRangeLabel(filters.from, filters.to), onRemove: clearDateRange,
-            },
-        ] as (Chip | "" | false)[]
-    ).filter((chip): chip is Chip => Boolean(chip))
+        ] as (FilterChip | "" | false)[]
+    ).filter((chip): chip is FilterChip => Boolean(chip))
 
     const handleAdd = () => navigate("/bills/add")
 
@@ -224,6 +204,13 @@ function BillListPage() {
 
     return (
         <div className="min-h-svh m-2">
+            {(seriesId || billId) && (
+                <div className="m-2">
+                    <Button variant="ghost" className="-ml-3" onClick={() => navigate("/bills")}>
+                        <ArrowLeft />Back to Bills
+                    </Button>
+                </div>
+            )}
             <div className="flex items-baseline gap-3 m-2">
                 <h1 className="text-2xl font-semibold tracking-tight">Bills</h1>
                 <span className="text-2xl font-semibold text-muted-foreground">{totalCount.toLocaleString()}</span>
@@ -234,6 +221,8 @@ function BillListPage() {
 
             <Card className="p-4 m-2 rounded-2xl shadow-md border">
                 <div className="flex flex-wrap items-end gap-4">
+                    <DateRangeFilter label="Bill Date" from={filters.from} to={filters.to} onChange={handleDateChange} emptyLabel="All bill dates" />
+
                     <div className="flex flex-col gap-1 w-48">
                         <Label>Name</Label>
                         <Input
@@ -243,82 +232,57 @@ function BillListPage() {
                         />
                     </div>
 
-                    <div className="flex flex-col gap-1 w-48">
-                        <Label>Category</Label>
-                        <Combobox
-                            options={categoryOptions}
-                            value={filters.category || ALL}
-                            onChange={(value) => updateFilter("category", value === ALL ? "" : value)}
-                            placeholder="All categories"
-                            searchPlaceholder="Search categories"
-                            emptyText="No category found"
-                        />
-                    </div>
-
-                    <div className="flex flex-col gap-1 w-48">
-                        <Label>Account</Label>
-                        <Combobox
-                            options={accountOptions}
-                            value={filters.account || ALL}
-                            onChange={(value) => updateFilter("account", value === ALL ? "" : value)}
-                            placeholder="All accounts"
-                            searchPlaceholder="Search accounts"
-                            emptyText="No account found"
-                        />
-                    </div>
-
-                    <div className="flex flex-col gap-1 w-40">
-                        <Label>Status</Label>
-                        <Combobox
-                            options={[
-                                { value: ALL, label: "All statuses" },
-                                { value: "unpaid", label: "Unpaid" },
-                                { value: "partial", label: "Partially Paid" },
-                                { value: "paid", label: "Paid" },
-                            ]}
-                            value={filters.status || ALL}
-                            onChange={(value) => updateFilter("status", value === ALL ? "" : value as BillStatus)}
-                            placeholder="All statuses"
-                        />
-                    </div>
-
-                    <div className="flex flex-col gap-1 w-40">
-                        <Label>Recurring</Label>
-                        <Combobox
-                            options={[
-                                { value: ALL, label: "All bills" },
-                                { value: "true", label: "Recurring only" },
-                                { value: "false", label: "One-off only" },
-                            ]}
-                            value={filters.recurring || ALL}
-                            onChange={(value) => updateFilter("recurring", value === ALL ? "" : value as "true" | "false")}
-                            placeholder="All bills"
-                        />
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                        <Label>Bill Date</Label>
-                        <Popover open={dateRangeOpen} onOpenChange={setDateRangeOpen}>
-                            <PopoverTrigger asChild>
-                                <Button type="button" variant="outline" className="w-64 justify-start font-normal">
-                                    <CalendarIcon className="size-4" />
-                                    {formatDateRangeLabel(filters.from, filters.to)}
-                                </Button>
-                            </PopoverTrigger>
-                            <PopoverContent align="start" className="w-auto p-0">
-                                <Calendar
-                                    mode="range"
-                                    selected={{ from: parseFilterDate(filters.from), to: parseFilterDate(filters.to) }}
-                                    onSelect={handleDateRangeSelect}
-                                    defaultMonth={parseFilterDate(filters.from) ?? startOfMonth(new Date())}
-                                    initialFocus
-                                />
-                                <div className="p-2 border-t flex justify-end">
-                                    <Button type="button" variant="ghost" size="sm" onClick={clearDateRange}>Clear</Button>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
-                    </div>
+                    <FiltersPopover>
+                        <div className="flex flex-col gap-1">
+                            <Label>Category</Label>
+                            <Combobox
+                                options={categoryOptions}
+                                value={filters.category || ALL}
+                                onChange={(value) => updateFilter("category", value === ALL ? "" : value)}
+                                placeholder="All categories"
+                                searchPlaceholder="Search categories"
+                                emptyText="No category found"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Account</Label>
+                            <Combobox
+                                options={accountOptions}
+                                value={filters.account || ALL}
+                                onChange={(value) => updateFilter("account", value === ALL ? "" : value)}
+                                placeholder="All accounts"
+                                searchPlaceholder="Search accounts"
+                                emptyText="No account found"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Status</Label>
+                            <Combobox
+                                options={[
+                                    { value: ALL, label: "All statuses" },
+                                    { value: "unpaid", label: "Unpaid" },
+                                    { value: "partial", label: "Partially Paid" },
+                                    { value: "paid", label: "Paid" },
+                                ]}
+                                value={filters.status || ALL}
+                                onChange={(value) => updateFilter("status", value === ALL ? "" : value as BillStatus)}
+                                placeholder="All statuses"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Recurring</Label>
+                            <Combobox
+                                options={[
+                                    { value: ALL, label: "All bills" },
+                                    { value: "true", label: "Recurring only" },
+                                    { value: "false", label: "One-off only" },
+                                ]}
+                                value={filters.recurring || ALL}
+                                onChange={(value) => updateFilter("recurring", value === ALL ? "" : value as "true" | "false")}
+                                placeholder="All bills"
+                            />
+                        </div>
+                    </FiltersPopover>
 
                     {hasFilters && (
                         <Button type="button" variant="outline" onClick={clearFilters}>
@@ -327,18 +291,7 @@ function BillListPage() {
                     )}
                 </div>
 
-                {chips.length > 0 && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                        {chips.map((chip) => (
-                            <Badge key={chip.key} variant="secondary" className="gap-1 pr-1">
-                                <span className="text-muted-foreground">{chip.label}:</span> {chip.value}
-                                <button type="button" onClick={chip.onRemove} className="ml-1 hover:text-destructive">
-                                    <X className="size-3" />
-                                </button>
-                            </Badge>
-                        ))}
-                    </div>
-                )}
+                <FilterChips chips={chips} />
             </Card>
 
             <Card className="p-6 m-2 rounded-2xl shadow-md border">

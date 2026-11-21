@@ -593,6 +593,36 @@ export interface BillAttachmentLink {
     created_at: string
 }
 
+export type BillGroupKind = "series" | "one_off"
+
+// Shape of a row from GET /bills/groups (dompet.vw_bill_groups) -- one row
+// per bill_series (kind "series") or standalone bill (kind "one_off"). `id`
+// means different things depending on `kind`: a bill_series id for a
+// series group, a bill id for a one-off group. `amount`/`latest_status`/
+// `latest_bill_date` reflect the latest occurrence for a series, or the
+// bill itself for a one-off.
+export interface BillGroup {
+    kind: BillGroupKind
+    id: string
+    name: string
+    amount: string
+    currency: string
+    category?: string | null
+    account?: string | null
+    recurrence_unit?: BillRecurrenceUnit | null
+    recurrence_count?: number | null
+    // False for a deactivated series that still has unpaid occurrences;
+    // always true for a one-off.
+    is_active: boolean
+    occurrence_count: number
+    unpaid_count: number
+    overdue_count: number
+    next_due_date?: string | null
+    // Null once every occurrence in the group is paid.
+    latest_status?: BillStatus | null
+    latest_bill_date?: string | null
+}
+
 export interface BillBudgetLink {
     bill_id: string
     budget_id: string

@@ -18,14 +18,17 @@ export interface BillSearchParams {
     status?: BillStatus
     from?: string
     to?: string
+    // Scopes results to one series' occurrences -- used by the bills items
+    // page when drilling into a group from /bills/groups.
+    seriesId?: string
 }
 
 // Denormalized view used by the Bills list page -- joined category/account
 // names plus status/paid_amount/is_overdue derived from bill_payments.
-export const searchBills = ({ page = 1, pageSize = 25, q, category, account, isRecurring, status, from, to }: BillSearchParams = {}) =>
+export const searchBills = ({ page = 1, pageSize = 25, q, category, account, isRecurring, status, from, to, seriesId }: BillSearchParams = {}) =>
     apiClient.get<BillSearchResult[]>("/bills/search", {
         page, page_size: pageSize, q, category, account,
-        is_recurring: isRecurring, status, from, to,
+        is_recurring: isRecurring, status, from, to, series_id: seriesId,
     })
 
 export const getBill = (billId: string) => apiClient.get<Bill>(`/bills/${billId}`)

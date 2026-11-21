@@ -48,7 +48,7 @@ import {
     BudgetAddPage,
 } from "@/pages/main/budget"
 import {
-    BillListPage,
+    BillsIndexPage,
     BillEditPage,
     BillAddPage,
     BillSeriesEditPage,
@@ -284,7 +284,7 @@ function AppRouter() {
             path: '/bills',
             element: <AuthRoute>
                         <Layout route="bills" paths={['/bills']}>
-                            <BillListPage />
+                            <BillsIndexPage />
                         </Layout>
                     </AuthRoute>
         },
