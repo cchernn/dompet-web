@@ -36,6 +36,9 @@ function bucketDateRange(bucket: TrendBucket, point: TrendPoint): { from: string
 
 export interface BudgetInsightsFilters {
     budget: string
+    // Resolved from `budget` (an exact-match id, vs. the name-based substring
+    // `q` fallback) by the caller, which has the budget options loaded.
+    budgetId?: string
     from: string
     to: string
 }
@@ -48,7 +51,7 @@ interface BudgetInsightsProps {
 export function BudgetInsights({ filters, onDrilldown }: BudgetInsightsProps) {
     const navigate = useNavigate()
     const [bucket, setBucket] = useState<TrendBucket>("day")
-    const filterKey = `${filters.budget}|${filters.from}|${filters.to}`
+    const filterKey = `${filters.budget}|${filters.budgetId}|${filters.from}|${filters.to}`
     // Click-to-filter is disabled on mobile — slices/bars are too small to
     // tap precisely there, and it fights with scroll gestures.
     const isMobile = useIsMobile()
@@ -64,11 +67,21 @@ export function BudgetInsights({ filters, onDrilldown }: BudgetInsightsProps) {
     }
 
     const { data: summary, loading: summaryLoading } = useAsyncData(
-        () => getBudgetSummary({ q: filters.budget || undefined, from: filters.from || undefined, to: filters.to || undefined }),
+        () => getBudgetSummary({
+            budgetId: filters.budgetId,
+            q: filters.budgetId ? undefined : (filters.budget || undefined),
+            from: filters.from || undefined,
+            to: filters.to || undefined,
+        }),
         [filterKey]
     )
     const { data: trend, loading: trendLoading } = useAsyncData(
-        () => getBudgetTrend(bucket, { from: filters.from || undefined, to: filters.to || undefined, q: filters.budget || undefined }),
+        () => getBudgetTrend(bucket, {
+            budgetId: filters.budgetId,
+            q: filters.budgetId ? undefined : (filters.budget || undefined),
+            from: filters.from || undefined,
+            to: filters.to || undefined,
+        }),
         [filterKey, bucket]
     )
     const trendSeries = useMemo(

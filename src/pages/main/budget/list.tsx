@@ -105,6 +105,9 @@ function BudgetListPage() {
         { value: ALL, label: "All budgets" },
         ...(budgetOptionsData ?? []).map((b) => ({ value: b.name, label: b.name })),
     ]
+    // budget_id is an exact match (vs. q's substring ILIKE on name) --
+    // resolved here since this is where the options list is loaded.
+    const findBudgetId = (name: string) => budgetOptionsData?.find((b) => b.name === name)?.id
 
     const [filters, setFilters] = useState<Filters>(() => ({
         budget: "",
@@ -124,7 +127,10 @@ function BudgetListPage() {
         nextPage,
         previousPage,
         reload,
-    } = usePaginatedList(({ page, pageSize }) => searchBudgets({ page, pageSize, q: filters.budget || undefined }))
+    } = usePaginatedList(({ page, pageSize }) => {
+        const budgetId = filters.budget ? findBudgetId(filters.budget) : undefined
+        return searchBudgets({ page, pageSize, budgetId, q: budgetId ? undefined : (filters.budget || undefined) })
+    })
 
     const updateBudgetFilter = (value: string) => {
         setFilters((prev) => ({ ...prev, budget: value === ALL ? "" : value }))
@@ -275,7 +281,10 @@ function BudgetListPage() {
 
             {tab === "insights" && (
                 <div className="m-2">
-                    <BudgetInsights filters={filters} onDrilldown={handleDrilldown} />
+                    <BudgetInsights
+                        filters={{ ...filters, budgetId: filters.budget ? findBudgetId(filters.budget) : undefined }}
+                        onDrilldown={handleDrilldown}
+                    />
                 </div>
             )}
 

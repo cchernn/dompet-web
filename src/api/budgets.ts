@@ -8,22 +8,26 @@ export const listBudgets = ({ page = 1, pageSize = 25, includeInactive = false }
 
 // Filter-dropdown source: up to 1000 rows in one call, ordered by
 // transaction_count desc then name asc (most-used budgets sort first).
-export const searchBudgets = ({ page = 1, pageSize = 25, q }: SearchParams = {}) =>
-    apiClient.get<BudgetSearchResult[]>("/budgets/search", { page, page_size: pageSize, q })
+// budgetId is an exact match (vs. q's substring ILIKE on name) -- prefer it
+// whenever a specific budget's id is known, e.g. one picked from a dropdown,
+// since a budget name can be a substring of another's.
+export const searchBudgets = ({ page = 1, pageSize = 25, q, budgetId }: SearchParams & { budgetId?: string } = {}) =>
+    apiClient.get<BudgetSearchResult[]>("/budgets/search", { page, page_size: pageSize, q, budget_id: budgetId })
 
-// Same filter contract as searchBudgets's `q`, plus a date range — the
-// backend reuses this on both the summary and trend queries.
+// Same filter contract as searchBudgets's `q`/`budgetId`, plus a date range —
+// the backend reuses this on both the summary and trend queries.
 export interface BudgetInsightsParams {
     from?: string
     to?: string
     q?: string
+    budgetId?: string
 }
 
-export const getBudgetSummary = ({ from, to, q }: BudgetInsightsParams = {}) =>
-    apiClient.get<BudgetSummary>("/budgets/summary", { from, to, q })
+export const getBudgetSummary = ({ from, to, q, budgetId }: BudgetInsightsParams = {}) =>
+    apiClient.get<BudgetSummary>("/budgets/summary", { from, to, q, budget_id: budgetId })
 
-export const getBudgetTrend = (bucket: TrendBucket, { from, to, q }: BudgetInsightsParams = {}) =>
-    apiClient.get<BudgetTrend>("/budgets/trend", { bucket, from, to, q })
+export const getBudgetTrend = (bucket: TrendBucket, { from, to, q, budgetId }: BudgetInsightsParams = {}) =>
+    apiClient.get<BudgetTrend>("/budgets/trend", { bucket, from, to, q, budget_id: budgetId })
 
 export const getBudget = (budgetId: string) => apiClient.get<Budget>(`/budgets/${budgetId}`)
 
