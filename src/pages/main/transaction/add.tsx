@@ -178,7 +178,7 @@ function TransactionAddPage() {
     // draft, where unrelated suggestions would just be noise.
     useEffect(() => {
         if (draftId) return
-        searchTransactionSuggestions({ pageSize: 5, tzOffset: currentTzOffset() })
+        searchTransactionSuggestions({ pageSize: 8, tzOffset: currentTzOffset() })
             .then(({ data }) => setSuggestions(data))
             .catch((error: Error) => toast.error(error.message))
     }, [draftId])
