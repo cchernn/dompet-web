@@ -18,6 +18,9 @@ export interface SearchTransactionsParams {
     type?: TransactionType | ""
     source?: string
     destination?: string
+    // Matches a transaction on either side (source or destination) — prefer
+    // this over setting both source and destination when either should do.
+    account?: string
     tags?: string
     budgets?: string
     source_location?: string
@@ -34,16 +37,16 @@ export interface SearchTransactionsParams {
 // tags/budgets still matches on any one of them. `q` is an ILIKE match on
 // name.
 export const searchTransactions = ({
-    page = 1, pageSize = 25, q, from, to, category, type, source, destination, tags, budgets,
+    page = 1, pageSize = 25, q, from, to, category, type, source, destination, account, tags, budgets,
     source_location, destination_location,
 }: SearchTransactionsParams = {}) =>
     apiClient.get<TransactionSearchResult[]>("/transactions/search", {
-        page, page_size: pageSize, q, from, to, category, type, source, destination, tags, budgets,
+        page, page_size: pageSize, q, from, to, category, type, source, destination, account, tags, budgets,
         source_location, destination_location,
     })
 
 // Same filter contract as searchTransactions, minus pagination — the
-// backend reuses transaction_search's WHERE-building for these.
+// backend builds search, summary and trend from one shared filter.
 export interface TransactionInsightsParams {
     from?: string
     to?: string
@@ -51,18 +54,19 @@ export interface TransactionInsightsParams {
     type?: TransactionType | ""
     source?: string
     destination?: string
+    account?: string
     tags?: string
     budgets?: string
 }
 
-export const getTransactionSummary = ({ from, to, category, type, source, destination, tags, budgets }: TransactionInsightsParams = {}) =>
-    apiClient.get<TransactionSummary>("/transactions/summary", { from, to, category, type, source, destination, tags, budgets })
+export const getTransactionSummary = ({ from, to, category, type, source, destination, account, tags, budgets }: TransactionInsightsParams = {}) =>
+    apiClient.get<TransactionSummary>("/transactions/summary", { from, to, category, type, source, destination, account, tags, budgets })
 
 export const getTransactionTrend = (
     bucket: TrendBucket,
-    { from, to, category, type, source, destination, tags, budgets }: TransactionInsightsParams = {}
+    { from, to, category, type, source, destination, account, tags, budgets }: TransactionInsightsParams = {}
 ) =>
-    apiClient.get<TransactionTrend>("/transactions/trend", { bucket, from, to, category, type, source, destination, tags, budgets })
+    apiClient.get<TransactionTrend>("/transactions/trend", { bucket, from, to, category, type, source, destination, account, tags, budgets })
 
 export const getTransaction = (transactionId: string) => apiClient.get<Transaction>(`/transactions/${transactionId}`)
 

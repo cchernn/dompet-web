@@ -83,12 +83,15 @@ interface Filters {
     type: TransactionType | ""
     source: string
     destination: string
+    // Set only via an Insights "By Account" drilldown (matches either side) —
+    // no manual control for it, so it never overlaps with source/destination.
+    account: string
     tags: string
     budgets: string
 }
 
 const EMPTY_FILTERS: Filters = {
-    from: "", to: "", category: "", type: "", source: "", destination: "", tags: "", budgets: "",
+    from: "", to: "", category: "", type: "", source: "", destination: "", account: "", tags: "", budgets: "",
 }
 
 type SortColumn = "date" | "amount"
@@ -188,6 +191,7 @@ function TransactionListPage() {
             type: filters.type || undefined,
             source: filters.source || undefined,
             destination: filters.destination || undefined,
+            account: filters.account || undefined,
             tags: filters.tags || undefined,
             budgets: filters.budgets || undefined,
         })
@@ -225,7 +229,7 @@ function TransactionListPage() {
     }
 
     const hasFilters = filters.from || filters.to || filters.category || filters.type
-        || filters.source || filters.destination || filters.tags || filters.budgets
+        || filters.source || filters.destination || filters.account || filters.tags || filters.budgets
 
     const chips: FilterChip[] = (
         [
@@ -236,6 +240,7 @@ function TransactionListPage() {
             filters.type && { key: "type", label: "Type", value: TYPE_LABELS[filters.type as TransactionType], onRemove: () => updateFilter("type", "") },
             filters.source && { key: "source", label: "Source", value: filters.source, onRemove: () => updateFilter("source", "") },
             filters.destination && { key: "destination", label: "Destination", value: filters.destination, onRemove: () => updateFilter("destination", "") },
+            filters.account && { key: "account", label: "Account", value: filters.account, onRemove: () => updateFilter("account", "") },
             filters.tags && { key: "tags", label: "Tags", value: filters.tags, onRemove: () => updateFilter("tags", "") },
             filters.budgets && { key: "budgets", label: "Budget", value: filters.budgets, onRemove: () => updateFilter("budgets", "") },
         ] as (FilterChip | "" | false)[]

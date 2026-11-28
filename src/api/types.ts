@@ -170,46 +170,80 @@ export interface TrendPoint {
     count: number
 }
 
+// Shared by /budgets/summary's by_budget (single currency per the Budgets
+// page's own exact-budget-id scoping, so no per-currency split there).
 export interface BudgetBreakdown {
     budget: string
     total: string
     count: number
 }
 
-export interface CategoryBreakdown {
-    category: string
-    total: string
-    count: number
+// Per-currency totals, keyed by currency code in TransactionSummary.by_total
+// — amounts in different currencies are never added together.
+export interface CurrencyTotals {
+    total_income: string
+    total_expense: string
+    total_transfer: string
+    net: string
+    transaction_count: number
 }
 
-export interface AccountBreakdown {
-    // Grouped by source account — where money left from, not destination.
-    account: string
-    total: string
-    count: number
-}
-
-export interface DestinationAccountBreakdown {
-    // Grouped by destination account — where money went.
-    account: string
-    total: string
-    count: number
-}
-
-export interface TransactionSummary {
+// Shared shape of every /transactions/summary breakdown row: one row per
+// (label, currency); transfers are excluded from all of them.
+interface TransactionBreakdownMetrics {
+    currency: string
     total_income: string
     total_expense: string
     net: string
-    transaction_count: number
-    by_category: CategoryBreakdown[]
-    by_account: AccountBreakdown[]
-    by_destination_account: DestinationAccountBreakdown[]
-    by_budget: BudgetBreakdown[]
+    count: number
+}
+
+export interface TransactionCategoryBreakdown extends TransactionBreakdownMetrics {
+    // "Uncategorized" for transactions without one.
+    category: string
+}
+
+export interface TransactionAccountBreakdown extends TransactionBreakdownMetrics {
+    // A transaction counts toward both its source and its destination
+    // account, so rows overlap by design.
+    account: string
+}
+
+export interface TransactionBudgetBreakdown extends TransactionBreakdownMetrics {
+    budget: string
+}
+
+export interface TransactionUserBreakdown extends TransactionBreakdownMetrics {
+    user_id: string
+    username?: string | null
+    display_name?: string | null
+}
+
+export interface TransactionTrendPoint extends TrendPoint {
+    currency: string
+}
+
+export interface TransactionSummary {
+    // All dates/datetimes are UTC — convert on display, same convention as
+    // TransactionTrend below.
+    timezone: string
+    default_currency?: string | null
+    // Present currencies, caller's default_currency first, then by activity.
+    currencies: string[]
+    by_total: Record<string, CurrencyTotals>
+    by_category: TransactionCategoryBreakdown[]
+    by_account: TransactionAccountBreakdown[]
+    by_budget: TransactionBudgetBreakdown[]
+    by_user: TransactionUserBreakdown[]
 }
 
 export interface TransactionTrend {
+    timezone: string
+    default_currency?: string | null
+    currencies: string[]
     bucket: TrendBucket
-    series: TrendPoint[]
+    // One point per (period, currency) — count includes transfers, income/expense don't.
+    series: TransactionTrendPoint[]
 }
 
 export interface BudgetSummary {
