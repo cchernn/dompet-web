@@ -1,6 +1,6 @@
 import apiClient from "@/lib/apiClient"
 import { invalidateResource } from "@/lib/resourceCache"
-import type { Bill, BillInput, BillPatch, BillSearchResult, BillStatus } from "@/api/types"
+import type { Bill, BillDocumentStatus, BillInput, BillPatch, BillSearchResult, BillStatus } from "@/api/types"
 import type { ListParams } from "@/api/accounts"
 
 export const listBills = ({ page = 1, pageSize = 25, includeInactive = false }: ListParams = {}) =>
@@ -16,6 +16,7 @@ export interface BillSearchParams {
     account?: string
     isRecurring?: boolean
     status?: BillStatus
+    documentStatus?: BillDocumentStatus
     from?: string
     to?: string
     // Scopes results to one series' occurrences -- used by the bills items
@@ -25,10 +26,10 @@ export interface BillSearchParams {
 
 // Denormalized view used by the Bills list page -- joined category/account
 // names plus status/paid_amount/is_overdue derived from bill_payments.
-export const searchBills = ({ page = 1, pageSize = 25, q, category, account, isRecurring, status, from, to, seriesId }: BillSearchParams = {}) =>
+export const searchBills = ({ page = 1, pageSize = 25, q, category, account, isRecurring, status, documentStatus, from, to, seriesId }: BillSearchParams = {}) =>
     apiClient.get<BillSearchResult[]>("/bills/search", {
         page, page_size: pageSize, q, category, account,
-        is_recurring: isRecurring, status, from, to, series_id: seriesId,
+        is_recurring: isRecurring, status, document_status: documentStatus, from, to, series_id: seriesId,
     })
 
 export const getBill = (billId: string) => apiClient.get<Bill>(`/bills/${billId}`)

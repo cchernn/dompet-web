@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { FilePlus, X, Repeat, AlertTriangle } from "lucide-react"
+import { FilePlus, X, Repeat, AlertTriangle, FileWarning } from "lucide-react"
 import { format, parse } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -324,6 +324,11 @@ function BillGroupListPage() {
                                                 )}
                                                 {group.overdue_count === 0 && group.unpaid_count > 0 && (
                                                     <Badge variant="secondary">{group.unpaid_count} unpaid</Badge>
+                                                )}
+                                                {group.awaiting_document_count > 0 && (
+                                                    <Badge className="bg-yellow-600 text-white border-yellow-600">
+                                                        <FileWarning className="size-3" />{group.awaiting_document_count} awaiting doc
+                                                    </Badge>
                                                 )}
                                             </div>
                                         </TableCell>

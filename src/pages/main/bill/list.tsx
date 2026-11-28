@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import {
-    FilePlus, X, Trash2, Repeat, Paperclip, FilePenLine, AlertTriangle, ArrowLeftRight, ArrowLeft,
+    FilePlus, X, Trash2, Repeat, Paperclip, FilePenLine, AlertTriangle, ArrowLeftRight, ArrowLeft, FileCheck, FileWarning,
 } from "lucide-react"
 import { format, parse } from "date-fns"
 import { Button } from "@/components/ui/button"
@@ -52,7 +52,7 @@ import { useCachedResource } from "@/hooks/use-cached-resource"
 import { CURRENCIES } from "@/lib/currencies"
 import { ALL, FILTER_OPTIONS_PAGE_SIZE } from "@/lib/filterConstants"
 import { formatDateRangeLabel } from "@/lib/dateFilters"
-import type { BillSearchResult, BillStatus } from "@/api/types"
+import type { BillDocumentStatus, BillSearchResult, BillStatus } from "@/api/types"
 
 const STATUS_LABELS: Record<BillStatus, string> = {
     unpaid: "Unpaid",
@@ -66,17 +66,43 @@ const STATUS_BADGE_CLASS: Record<BillStatus, string> = {
     paid: "bg-green-600 text-white border-green-600",
 }
 
+// "not_required" never shows a badge (see DocumentBadge below), so it has
+// no label/class entry here.
+const DOCUMENT_STATUS_LABELS: Partial<Record<BillDocumentStatus, string>> = {
+    awaiting: "Awaiting Document",
+    confirmed: "Document Confirmed",
+}
+
+function DocumentBadge({ status }: { status: BillDocumentStatus }) {
+    if (status === "not_required") return null
+    if (status === "confirmed") {
+        return (
+            <Badge className="bg-green-600 text-white border-green-600">
+                <FileCheck className="size-3" />{DOCUMENT_STATUS_LABELS.confirmed}
+            </Badge>
+        )
+    }
+    return (
+        <Badge className="bg-yellow-600 text-white border-yellow-600">
+            <FileWarning className="size-3" />{DOCUMENT_STATUS_LABELS.awaiting}
+        </Badge>
+    )
+}
+
 interface Filters {
     q: string
     category: string
     account: string
     status: BillStatus | ""
+    documentStatus: BillDocumentStatus | ""
     recurring: "" | "true" | "false"
     from: string
     to: string
 }
 
-const EMPTY_FILTERS: Filters = { q: "", category: "", account: "", status: "", recurring: "", from: "", to: "" }
+const EMPTY_FILTERS: Filters = {
+    q: "", category: "", account: "", status: "", documentStatus: "", recurring: "", from: "", to: "",
+}
 
 function BillListPage() {
     const navigate = useNavigate()
@@ -129,6 +155,7 @@ function BillListPage() {
             category: filters.category || undefined,
             account: filters.account || undefined,
             status: filters.status || undefined,
+            documentStatus: filters.documentStatus || undefined,
             isRecurring: filters.recurring === "" ? undefined : filters.recurring === "true",
             from: filters.from || undefined,
             to: filters.to || undefined,
@@ -155,7 +182,8 @@ function BillListPage() {
         reload()
     }
 
-    const hasFilters = filters.q || filters.category || filters.account || filters.status || filters.recurring || filters.from || filters.to
+    const hasFilters = filters.q || filters.category || filters.account || filters.status || filters.documentStatus
+        || filters.recurring || filters.from || filters.to
 
     const chips: FilterChip[] = (
         [
@@ -166,6 +194,11 @@ function BillListPage() {
             filters.category && { key: "category", label: "Category", value: filters.category, onRemove: () => updateFilter("category", "") },
             filters.account && { key: "account", label: "Account", value: filters.account, onRemove: () => updateFilter("account", "") },
             filters.status && { key: "status", label: "Status", value: STATUS_LABELS[filters.status as BillStatus], onRemove: () => updateFilter("status", "") },
+            filters.documentStatus && {
+                key: "documentStatus", label: "Document",
+                value: DOCUMENT_STATUS_LABELS[filters.documentStatus as BillDocumentStatus] ?? "Not required",
+                onRemove: () => updateFilter("documentStatus", ""),
+            },
             filters.recurring && { key: "recurring", label: "Recurring", value: filters.recurring === "true" ? "Yes" : "No", onRemove: () => updateFilter("recurring", "") },
         ] as (FilterChip | "" | false)[]
     ).filter((chip): chip is FilterChip => Boolean(chip))
@@ -267,6 +300,20 @@ function BillListPage() {
                                 value={filters.status || ALL}
                                 onChange={(value) => updateFilter("status", value === ALL ? "" : value as BillStatus)}
                                 placeholder="All statuses"
+                            />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Document</Label>
+                            <Combobox
+                                options={[
+                                    { value: ALL, label: "All bills" },
+                                    { value: "not_required", label: "Not required" },
+                                    { value: "awaiting", label: "Awaiting document" },
+                                    { value: "confirmed", label: "Document confirmed" },
+                                ]}
+                                value={filters.documentStatus || ALL}
+                                onChange={(value) => updateFilter("documentStatus", value === ALL ? "" : value as BillDocumentStatus)}
+                                placeholder="All bills"
                             />
                         </div>
                         <div className="flex flex-col gap-1">
@@ -445,9 +492,12 @@ function BillListPage() {
                                             </div>
                                         </TableCell>
                                         <TableCell className="py-3">
-                                            <Badge variant={bill.status === "unpaid" ? "secondary" : "default"} className={STATUS_BADGE_CLASS[bill.status]}>
-                                                {STATUS_LABELS[bill.status]}
-                                            </Badge>
+                                            <div className="flex flex-col gap-1 items-start">
+                                                <Badge variant={bill.status === "unpaid" ? "secondary" : "default"} className={STATUS_BADGE_CLASS[bill.status]}>
+                                                    {STATUS_LABELS[bill.status]}
+                                                </Badge>
+                                                <DocumentBadge status={bill.document_status} />
+                                            </div>
                                         </TableCell>
                                     </TableRow>
                                 ))}
@@ -473,6 +523,7 @@ function BillListPage() {
                                             {STATUS_LABELS[selectedBill.status]}
                                         </Badge>
                                         {selectedBill.is_overdue && <Badge variant="destructive">Overdue</Badge>}
+                                        <DocumentBadge status={selectedBill.document_status} />
                                         {selectedBill.is_recurring && <Badge variant="outline"><Repeat className="size-3" />Recurring</Badge>}
                                     </div>
                                 </div>

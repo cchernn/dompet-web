@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Switch } from "@/components/ui/switch"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
 import { LinkedItemsSection } from "@/components/linked-items-section"
@@ -69,6 +70,7 @@ const formSchema = z.object({
     recurrence_unit: z.enum(["day", "week", "month", "year"]).optional(),
     recurrence_count: z.coerce.number().int().optional(),
     anchor_date: z.date().nullable().optional(),
+    requires_document: z.boolean().optional(),
 }).superRefine((data, ctx) => {
     if (data.mode === "one_off" && !data.bill_date) {
         ctx.addIssue({ path: ["bill_date"], code: z.ZodIssueCode.custom, message: "Bill date is required" })
@@ -117,6 +119,7 @@ function BillAddPage() {
             recurrence_unit: "month",
             recurrence_count: 1,
             anchor_date: null,
+            requires_document: false,
         },
     })
 
@@ -163,6 +166,7 @@ function BillAddPage() {
                     recurrence_unit: data.recurrence_unit!,
                     recurrence_count: data.recurrence_count!,
                     anchor_date: format(data.anchor_date!, "yyyy-MM-dd"),
+                    requires_document: data.requires_document ?? false,
                 })
                 toast.success("Recurring bill created")
             }
@@ -460,6 +464,24 @@ function BillAddPage() {
                                         )}
                                     />
                                 </div>
+
+                                <FormField
+                                    control={form.control}
+                                    name="requires_document"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <div className="flex items-center gap-2">
+                                                <FormControl>
+                                                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                                                </FormControl>
+                                                <FormLabel className="!mt-0">Requires document</FormLabel>
+                                            </div>
+                                            <FormDescription>
+                                                Each occurrence stays &quot;awaiting&quot; until a document is linked or confirmed by hand, independent of payment status.
+                                            </FormDescription>
+                                        </FormItem>
+                                    )}
+                                />
                             </div>
                         )}
 

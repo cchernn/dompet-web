@@ -23,6 +23,7 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
+import { Switch } from "@/components/ui/switch"
 import { LoadingState } from "@/components/loading-state"
 import { Badge } from "@/components/ui/badge"
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox"
@@ -59,6 +60,7 @@ const formSchema = z.object({
     account_id: z.string().nullable().optional(),
     recurrence_unit: z.enum(["day", "week", "month", "year"]),
     recurrence_count: z.coerce.number().int().min(1, { message: "Must be a positive number" }),
+    requires_document: z.boolean(),
 })
 
 function BillSeriesEditPage() {
@@ -95,6 +97,7 @@ function BillSeriesEditPage() {
                 account_id: data.account_id ?? null,
                 recurrence_unit: data.recurrence_unit,
                 recurrence_count: data.recurrence_count,
+                requires_document: data.requires_document,
             })
         } catch (error) {
             toast.error((error as Error).message)
@@ -113,6 +116,7 @@ function BillSeriesEditPage() {
                 account_id: data.account_id || undefined,
                 recurrence_unit: data.recurrence_unit,
                 recurrence_count: data.recurrence_count,
+                requires_document: data.requires_document,
             }
             const { data: updated } = await updateBillSeries(series_id!, patch)
             setSeries(updated)
@@ -309,6 +313,24 @@ function BillSeriesEditPage() {
                                 <p className="text-xs text-muted-foreground -mt-4">
                                     Only applies to occurrences generated after this change.
                                 </p>
+
+                                <FormField
+                                    control={form.control}
+                                    name="requires_document"
+                                    render={({ field }) => (
+                                        <FormItem>
+                                            <div className="flex items-center gap-2">
+                                                <FormControl>
+                                                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                                                </FormControl>
+                                                <FormLabel className="!mt-0">Requires document</FormLabel>
+                                            </div>
+                                            <FormDescription>
+                                                Only occurrences generated from now on are affected — already-generated ones keep the value they were created with.
+                                            </FormDescription>
+                                        </FormItem>
+                                    )}
+                                />
 
                                 <div className="flex flex-col gap-2 w-full max-w-xs">
                                     <Button type="submit" disabled={isSubmitting}>Save</Button>

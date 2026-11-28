@@ -9,6 +9,11 @@ export type NotificationType = "success" | "error" | "warning" | "info"
 export type AccountType = "bank" | "wallet" | "merchant" | "online" | "utility" | "subscription" | "other"
 export type BillRecurrenceUnit = "day" | "week" | "month" | "year"
 export type BillStatus = "unpaid" | "partial" | "paid"
+// Derived, not stored: not_required (doesn't need one), confirmed (an
+// attachment is linked to the bill itself, or document_confirmed_date was
+// set by hand), awaiting (neither has happened yet). Independent of
+// BillStatus/is_overdue.
+export type BillDocumentStatus = "not_required" | "awaiting" | "confirmed"
 
 export interface Account {
     id: string
@@ -496,7 +501,10 @@ export interface BillInput {
     // Defaults to bill_date server-side if omitted.
     due_date?: string
 }
-export type BillPatch = Partial<BillInput>
+// document_confirmed_date isn't part of create (requires_document is series-
+// only, so the backend rejects it on a one-off) -- update-only, confirms by
+// hand when no attachment is linked; null clears it.
+export type BillPatch = Partial<BillInput> & { document_confirmed_date?: string | null }
 
 export interface BillSeriesInput {
     name: string
@@ -508,6 +516,10 @@ export interface BillSeriesInput {
     recurrence_count: number
     // First occurrence's bill_date (issue date), not due_date.
     anchor_date: string
+    // Default false server-side. Each occurrence generated from now on will
+    // need its bill document confirmed (an attachment, or a manual date)
+    // before it counts as confirmed.
+    requires_document?: boolean
 }
 // anchor_date is create-only server-side -- see BillSeries above.
 export type BillSeriesPatch = Partial<Omit<BillSeriesInput, "anchor_date">>
@@ -544,6 +556,11 @@ export interface Bill {
     account_id?: string | null
     bill_date: string
     due_date: string
+    // Copied from the series at generation time; always false for a one-off.
+    requires_document: boolean
+    // Set by hand to confirm the document when no attachment is linked;
+    // null clears it. Only meaningful when requires_document is true.
+    document_confirmed_date?: string | null
     is_active: boolean
     created_at: string
     updated_at: string
@@ -563,6 +580,10 @@ export interface BillSeries {
     recurrence_unit: BillRecurrenceUnit
     recurrence_count: number
     anchor_date: string
+    // Each occurrence generated from now on needs its bill document (an
+    // attachment, or a manual confirmation date) to count as confirmed.
+    // Already-generated occurrences keep the value they were created with.
+    requires_document: boolean
     is_active: boolean
     created_at: string
     updated_at: string
@@ -599,6 +620,10 @@ export interface BillSearchResult {
     paid_amount: string
     status: BillStatus
     is_overdue: boolean
+    requires_document: boolean
+    document_status: BillDocumentStatus
+    document_confirmed_date?: string | null
+    document_confirmed_via?: "attachment" | "manual" | null
     // Kept alongside `attachments` for backward compatibility -- equal to
     // attachments.length.
     attachment_count: number
@@ -655,6 +680,10 @@ export interface BillGroup {
     // Null once every occurrence in the group is paid.
     latest_status?: BillStatus | null
     latest_bill_date?: string | null
+    // The series' current setting; always false for a one-off.
+    requires_document: boolean
+    // Occurrences that need a document that hasn't arrived or been confirmed.
+    awaiting_document_count: number
 }
 
 export interface BillBudgetLink {

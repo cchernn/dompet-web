@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
-import { CalendarIcon, Repeat, Download, Trash2 } from "lucide-react"
+import { CalendarIcon, Repeat, Download, Trash2, FileCheck, FileWarning } from "lucide-react"
 import { format, parse } from "date-fns"
 import { toast } from "@/lib/toast"
 import { Button } from "@/components/ui/button"
@@ -82,6 +82,8 @@ const formSchema = z.object({
     bill_date: z.date({ required_error: "Bill date is required" }),
     // Optional — defaults to bill_date server-side if left blank.
     due_date: z.date().nullable().optional(),
+    // Only meaningful (and only sent) when the bill requires a document.
+    document_confirmed_date: z.date().nullable().optional(),
 })
 
 const paymentFormSchema = z.object({
@@ -162,6 +164,9 @@ function BillEditPage() {
                 account_id: data.account_id ?? null,
                 bill_date: parse(data.bill_date, "yyyy-MM-dd", new Date()),
                 due_date: parse(data.due_date, "yyyy-MM-dd", new Date()),
+                document_confirmed_date: data.document_confirmed_date
+                    ? parse(data.document_confirmed_date, "yyyy-MM-dd", new Date())
+                    : null,
             })
         } catch (error) {
             toast.error((error as Error).message)
@@ -218,6 +223,13 @@ function BillEditPage() {
     const status: BillStatus = paidAmount >= billAmount && billAmount > 0 ? "paid" : paidAmount > 0 ? "partial" : "unpaid"
     const isOverdue = !!bill && status !== "paid" && parse(bill.due_date, "yyyy-MM-dd", new Date()) < new Date(new Date().toDateString())
 
+    // Mirrors the backend's vw_bills derivation: an attachment linked to the
+    // bill itself (not one that only reaches it through a payment's
+    // transaction, which linkedAttachments already excludes) confirms it,
+    // same as a manual document_confirmed_date.
+    const hasConfirmingAttachment = linkedAttachments.length > 0
+    const documentConfirmed = hasConfirmingAttachment || !!bill?.document_confirmed_date
+
     const onSubmit = async (data: z.infer<typeof formSchema>) => {
         try {
             const patch: BillPatch = {
@@ -228,6 +240,9 @@ function BillEditPage() {
                 account_id: data.account_id || undefined,
                 bill_date: format(data.bill_date, "yyyy-MM-dd"),
                 due_date: data.due_date ? format(data.due_date, "yyyy-MM-dd") : undefined,
+            }
+            if (bill?.requires_document) {
+                patch.document_confirmed_date = data.document_confirmed_date ? format(data.document_confirmed_date, "yyyy-MM-dd") : null
             }
             const { data: updated } = await updateBill(bill_id!, patch)
             setBill(updated)
@@ -328,6 +343,17 @@ function BillEditPage() {
                                 {STATUS_META[status].label}
                             </Badge>
                             {isOverdue && <Badge variant="destructive">Overdue</Badge>}
+                            {bill?.requires_document && (
+                                documentConfirmed ? (
+                                    <Badge className="bg-green-600 text-white border-green-600">
+                                        <FileCheck className="size-3" />Document Confirmed
+                                    </Badge>
+                                ) : (
+                                    <Badge className="bg-yellow-600 text-white border-yellow-600">
+                                        <FileWarning className="size-3" />Awaiting Document
+                                    </Badge>
+                                )
+                            )}
                             {bill?.series_id && (
                                 <Button type="button" variant="outline" size="sm" onClick={() => navigate(`/bills/series/${bill.series_id}`)}>
                                     <Repeat className="size-3.5" />Recurring — Manage Series
@@ -510,6 +536,45 @@ function BillEditPage() {
                                         )}
                                     />
                                 </div>
+
+                                {bill?.requires_document && (
+                                    <FormField
+                                        control={form.control}
+                                        name="document_confirmed_date"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Document Confirmed Date</FormLabel>
+                                                <Popover>
+                                                    <PopoverTrigger asChild>
+                                                        <FormControl>
+                                                            <Button variant="outline" className="w-full sm:w-64 justify-start font-normal">
+                                                                <CalendarIcon />
+                                                                {field.value ? format(field.value, "PPP") : <span>Not confirmed by hand</span>}
+                                                            </Button>
+                                                        </FormControl>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent align="start">
+                                                        <Calendar
+                                                            mode="single"
+                                                            selected={field.value ?? undefined}
+                                                            onSelect={field.onChange}
+                                                            defaultMonth={field.value ?? new Date()}
+                                                            initialFocus
+                                                        />
+                                                        <div className="p-2 border-t flex justify-end">
+                                                            <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange(null)}>Clear</Button>
+                                                        </div>
+                                                    </PopoverContent>
+                                                </Popover>
+                                                <FormDescription>
+                                                    {hasConfirmingAttachment
+                                                        ? "Already confirmed via a linked attachment — setting this has no extra effect."
+                                                        : "Set by hand to confirm the document when no attachment is linked."}
+                                                </FormDescription>
+                                            </FormItem>
+                                        )}
+                                    />
+                                )}
 
                                 <div className="flex flex-col gap-2 w-full max-w-xs">
                                     <Button type="submit" disabled={isSubmitting}>Save</Button>
