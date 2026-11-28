@@ -39,18 +39,18 @@ import { useCachedResource } from "@/hooks/use-cached-resource"
 import { createTransaction } from "@/api/transactions"
 import { searchAccounts } from "@/api/accounts"
 import { searchCategories } from "@/api/categories"
-import { listTags } from "@/api/tags"
+import { searchTags } from "@/api/tags"
 import { linkTag } from "@/api/transactionTags"
-import { listAttachments } from "@/api/attachments"
+import { searchAttachments } from "@/api/attachments"
 import { linkAttachment } from "@/api/transactionAttachments"
-import { listBudgets } from "@/api/budgets"
+import { searchBudgets } from "@/api/budgets"
 import { linkBudget } from "@/api/transactionBudgets"
 import { listAccountLocations } from "@/api/accountLocations"
 import { getStagedTransaction, createStagedTransaction, updateStagedTransaction, approveStagedTransaction } from "@/api/stagedTransactions"
 import { searchTransactionSuggestions, currentTzOffset } from "@/api/transactionSuggestions"
 import { CURRENCIES } from "@/lib/currencies"
 import { COUNTRIES } from "@/lib/countries"
-import type { Tag, Attachment, Budget, TransactionType, StagedTransaction, TransactionSuggestion } from "@/api/types"
+import type { TagSearchResult, AttachmentSearchResult, BudgetSearchResult, TransactionType, StagedTransaction, TransactionSuggestion } from "@/api/types"
 
 // Filter-dropdown source: up to 1000 rows in one call (vs. the plain list
 // endpoints' 100-row cap), same as the transactions-list filter.
@@ -122,9 +122,9 @@ function TransactionAddPage() {
 
     const { data: accountsData } = useCachedResource("accounts:search", () => searchAccounts({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
     const { data: categoriesData } = useCachedResource("categories:search", () => searchCategories({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
-    const { data: tagsData } = useCachedResource("tags:list", () => listTags({ pageSize: 100 }))
-    const { data: attachmentsData } = useCachedResource("attachments:list", () => listAttachments({ pageSize: 100 }))
-    const { data: budgetsData } = useCachedResource("budgets:list", () => listBudgets({ pageSize: 100 }))
+    const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: 100 }))
+    const { data: attachmentsData } = useCachedResource("attachments:search", () => searchAttachments({ pageSize: 100 }))
+    const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: 100 }))
     const accounts = accountsData ?? []
     const categories = categoriesData ?? []
     const tags = tagsData ?? []
@@ -137,9 +137,9 @@ function TransactionAddPage() {
     // onSubmit once we have a real transaction id. When resuming a draft,
     // this is prefilled from its own tag_ids/budget_ids/attachment_ids (see
     // the draftData effect below) and sent wholesale on save/approve.
-    const [pendingTags, setPendingTags] = useState<Tag[]>([])
-    const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([])
-    const [pendingBudgets, setPendingBudgets] = useState<Budget[]>([])
+    const [pendingTags, setPendingTags] = useState<TagSearchResult[]>([])
+    const [pendingAttachments, setPendingAttachments] = useState<AttachmentSearchResult[]>([])
+    const [pendingBudgets, setPendingBudgets] = useState<BudgetSearchResult[]>([])
     const [sourceLocationOptions, setSourceLocationOptions] = useState<ComboboxOption[]>([])
     const [destinationLocationOptions, setDestinationLocationOptions] = useState<ComboboxOption[]>([])
 

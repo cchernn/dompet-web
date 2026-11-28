@@ -42,11 +42,11 @@ import { useCachedResource } from "@/hooks/use-cached-resource"
 import { getTransaction, updateTransaction, deactivateTransaction, reactivateTransaction } from "@/api/transactions"
 import { searchAccounts } from "@/api/accounts"
 import { searchCategories } from "@/api/categories"
-import { listTags } from "@/api/tags"
+import { searchTags } from "@/api/tags"
 import { listTransactionTags, linkTag, unlinkTag } from "@/api/transactionTags"
-import { listAttachments, getAttachment } from "@/api/attachments"
+import { searchAttachments, getAttachment } from "@/api/attachments"
 import { listTransactionAttachments, linkAttachment, unlinkAttachment } from "@/api/transactionAttachments"
-import { listBudgets } from "@/api/budgets"
+import { searchBudgets } from "@/api/budgets"
 import { listTransactionBudgets, linkBudget, unlinkBudget } from "@/api/transactionBudgets"
 import { listAccountLocations } from "@/api/accountLocations"
 import { CURRENCIES } from "@/lib/currencies"
@@ -113,9 +113,9 @@ function TransactionEditPage() {
 
     const { data: accountsData } = useCachedResource("accounts:search", () => searchAccounts({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
     const { data: categoriesData } = useCachedResource("categories:search", () => searchCategories({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
-    const { data: tagsData } = useCachedResource("tags:list", () => listTags({ pageSize: 100 }))
-    const { data: attachmentsData } = useCachedResource("attachments:list", () => listAttachments({ pageSize: 100 }))
-    const { data: budgetsData } = useCachedResource("budgets:list", () => listBudgets({ pageSize: 100 }))
+    const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: 100 }))
+    const { data: attachmentsData } = useCachedResource("attachments:search", () => searchAttachments({ pageSize: 100 }))
+    const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: 100 }))
     const accounts = accountsData ?? []
     const categories = categoriesData ?? []
     const tagOptions: ComboboxOption[] = (tagsData ?? []).map((t) => ({ value: t.id, label: t.name }))
