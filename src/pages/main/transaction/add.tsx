@@ -50,6 +50,7 @@ import { getStagedTransaction, createStagedTransaction, updateStagedTransaction,
 import { searchTransactionSuggestions, currentTzOffset } from "@/api/transactionSuggestions"
 import { CURRENCIES } from "@/lib/currencies"
 import { COUNTRIES } from "@/lib/countries"
+import { FILTER_OPTIONS_PAGE_SIZE } from "@/lib/filterConstants"
 import type { TagSearchResult, AttachmentSearchResult, BudgetSearchResult, TransactionType, StagedTransaction, TransactionSuggestion } from "@/api/types"
 
 // Filter-dropdown source: up to 1000 rows in one call (vs. the plain list
@@ -122,9 +123,9 @@ function TransactionAddPage() {
 
     const { data: accountsData } = useCachedResource("accounts:search", () => searchAccounts({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
     const { data: categoriesData } = useCachedResource("categories:search", () => searchCategories({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
-    const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: 100 }))
+    const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const { data: attachmentsData } = useCachedResource("attachments:search", () => searchAttachments({ pageSize: 100 }))
-    const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: 100 }))
+    const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const accounts = accountsData ?? []
     const categories = categoriesData ?? []
     const tags = tagsData ?? []

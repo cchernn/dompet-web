@@ -51,6 +51,7 @@ import { listTransactionBudgets, linkBudget, unlinkBudget } from "@/api/transact
 import { listAccountLocations } from "@/api/accountLocations"
 import { CURRENCIES } from "@/lib/currencies"
 import { COUNTRIES } from "@/lib/countries"
+import { FILTER_OPTIONS_PAGE_SIZE } from "@/lib/filterConstants"
 import type { Tag, Attachment, Budget, Transaction, TransactionPatch, TransactionType } from "@/api/types"
 
 // Filter-dropdown source: up to 1000 rows in one call (vs. the plain list
@@ -113,9 +114,9 @@ function TransactionEditPage() {
 
     const { data: accountsData } = useCachedResource("accounts:search", () => searchAccounts({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
     const { data: categoriesData } = useCachedResource("categories:search", () => searchCategories({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
-    const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: 100 }))
+    const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const { data: attachmentsData } = useCachedResource("attachments:search", () => searchAttachments({ pageSize: 100 }))
-    const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: 100 }))
+    const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const accounts = accountsData ?? []
     const categories = categoriesData ?? []
     const tagOptions: ComboboxOption[] = (tagsData ?? []).map((t) => ({ value: t.id, label: t.name }))
