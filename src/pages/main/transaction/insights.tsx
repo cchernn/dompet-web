@@ -6,6 +6,7 @@ import { DonutChart, type DonutChartDatum } from "@/components/charts/donut-char
 import { TrendChart } from "@/components/charts/trend-chart"
 import { LoadingState } from "@/components/loading-state"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Carousel, CarouselContent, CarouselItem, CarouselDots } from "@/components/ui/carousel"
 import { formatAmount } from "@/lib/format"
 import { CURRENCIES } from "@/lib/currencies"
 import { fillTrendGaps } from "@/lib/trend"
@@ -89,6 +90,41 @@ export function TransactionInsights({ filters, onDrilldown }: TransactionInsight
     const byBudget = summary.by_budget.filter((item) => item.currency === selectedCurrency)
     const byUser = summary.by_user.filter((item) => item.currency === selectedCurrency)
 
+    const kpiCards = [
+        <KpiCard key="income" label="Total Income" value={money(selectedCurrency, totals?.total_income)} icon={TrendingUp} valueClassName="text-green-600" />,
+        <KpiCard key="expense" label="Total Expense" value={money(selectedCurrency, totals?.total_expense)} icon={TrendingDown} valueClassName="text-red-600" />,
+        <KpiCard key="transfers" label="Transfers" value={money(selectedCurrency, totals?.total_transfer)} icon={ArrowRightLeft} valueClassName="text-blue-600" />,
+        <KpiCard key="net" label="Net" value={money(selectedCurrency, totals?.net)} icon={Wallet} />,
+        <KpiCard key="count" label="Transactions" value={(totals?.transaction_count ?? 0).toLocaleString()} icon={Receipt} />,
+    ]
+
+    const donutCards = [
+        <DonutChart
+            key="category"
+            title="By Category"
+            data={toDonutData(byCategory, (item) => item.category)}
+            onSliceClick={isMobile ? undefined : (label) => onDrilldown({ category: label })}
+        />,
+        <DonutChart
+            key="account"
+            title="By Account"
+            data={toDonutData(byAccount, (item) => item.account)}
+            onSliceClick={isMobile ? undefined : (label) => onDrilldown({ account: label })}
+        />,
+        <DonutChart
+            key="budget"
+            title="By Budget"
+            data={toDonutData(byBudget, (item) => item.budget)}
+            onSliceClick={isMobile ? undefined : (label) => onDrilldown({ budgets: label })}
+        />,
+        // Read-only: there's no owner filter on this page to drill into yet.
+        <DonutChart
+            key="user"
+            title="By User"
+            data={toDonutData(byUser, (item) => item.display_name || item.username || "Unknown")}
+        />,
+    ]
+
     return (
         <div className="flex flex-col gap-4">
             {currencies.length > 1 && (
@@ -104,36 +140,31 @@ export function TransactionInsights({ filters, onDrilldown }: TransactionInsight
                 </Select>
             )}
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-                <KpiCard label="Total Income" value={money(selectedCurrency, totals?.total_income)} icon={TrendingUp} valueClassName="text-green-600" />
-                <KpiCard label="Total Expense" value={money(selectedCurrency, totals?.total_expense)} icon={TrendingDown} valueClassName="text-red-600" />
-                <KpiCard label="Transfers" value={money(selectedCurrency, totals?.total_transfer)} icon={ArrowRightLeft} valueClassName="text-blue-600" />
-                <KpiCard label="Net" value={money(selectedCurrency, totals?.net)} icon={Wallet} />
-                <KpiCard label="Transactions" value={(totals?.transaction_count ?? 0).toLocaleString()} icon={Receipt} />
-            </div>
+            {isMobile ? (
+                <Carousel>
+                    <CarouselContent>
+                        {kpiCards.map((card, index) => (
+                            <CarouselItem key={index}>{card}</CarouselItem>
+                        ))}
+                    </CarouselContent>
+                    <CarouselDots />
+                </Carousel>
+            ) : (
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">{kpiCards}</div>
+            )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-                <DonutChart
-                    title="By Category"
-                    data={toDonutData(byCategory, (item) => item.category)}
-                    onSliceClick={isMobile ? undefined : (label) => onDrilldown({ category: label })}
-                />
-                <DonutChart
-                    title="By Account"
-                    data={toDonutData(byAccount, (item) => item.account)}
-                    onSliceClick={isMobile ? undefined : (label) => onDrilldown({ account: label })}
-                />
-                <DonutChart
-                    title="By Budget"
-                    data={toDonutData(byBudget, (item) => item.budget)}
-                    onSliceClick={isMobile ? undefined : (label) => onDrilldown({ budgets: label })}
-                />
-                {/* Read-only: there's no owner filter on this page to drill into yet. */}
-                <DonutChart
-                    title="By User"
-                    data={toDonutData(byUser, (item) => item.display_name || item.username || "Unknown")}
-                />
-            </div>
+            {isMobile ? (
+                <Carousel>
+                    <CarouselContent>
+                        {donutCards.map((card, index) => (
+                            <CarouselItem key={index}>{card}</CarouselItem>
+                        ))}
+                    </CarouselContent>
+                    <CarouselDots />
+                </Carousel>
+            ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">{donutCards}</div>
+            )}
 
             <TrendChart
                 bucket={bucket}
