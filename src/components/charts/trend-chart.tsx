@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, XAxis, YAxis } from "recharts"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart"
@@ -60,12 +60,29 @@ export function TrendChart({ bucket, onBucketChange, series, loading, onBarClick
             {loading ? (
                 <LoadingState />
             ) : series.length > 0 ? (
+                // net comes back as a string (API returns decimals as strings) — recharts'
+                // own domain calculation compares raw values with lodash min/max, which for
+                // two strings is lexicographic, not numeric (e.g. "-108.5" sorts before
+                // "-500.0"). Converting to a real number here is what makes the Y-axis scale
+                // match the actual data instead of a lexicographically "smallest" string.
                 <ChartContainer config={{}} className="aspect-auto h-64 w-full">
-                    <BarChart data={series}>
+                    <BarChart data={series.map((point) => ({ ...point, net: Number(point.net) }))}>
                         <CartesianGrid vertical={false} />
                         <XAxis dataKey="period_label" tickLine={false} axisLine={false} tickMargin={8} />
-                        <YAxis tickLine={false} axisLine={false} width={64} tickFormatter={(value) => formatAmount(value)} />
+                        <YAxis
+                            tickLine={false}
+                            axisLine={false}
+                            width={64}
+                            tickFormatter={(value) => formatAmount(value)}
+                            // Recharts' auto domain can round the computed min/max to a "nice"
+                            // value that doesn't include 0, pushing the real zero baseline off
+                            // its gridline (the net=0 sliver worked around below). Forcing 0 into
+                            // the domain while keeping recharts' own nice-rounding for the rest
+                            // fixes that without hardcoding ticks.
+                            domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
+                        />
                         <ChartTooltip content={<TrendTooltip />} />
+                        <ReferenceLine y={0} stroke="hsl(var(--border))" />
                         <Bar
                             dataKey="net"
                             radius={4}

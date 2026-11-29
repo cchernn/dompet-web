@@ -91,11 +91,11 @@ export function TransactionInsights({ filters, onDrilldown }: TransactionInsight
     const byUser = summary.by_user.filter((item) => item.currency === selectedCurrency)
 
     const kpiCards = [
-        <KpiCard key="income" label="Total Income" value={money(selectedCurrency, totals?.total_income)} icon={TrendingUp} valueClassName="text-green-600" />,
-        <KpiCard key="expense" label="Total Expense" value={money(selectedCurrency, totals?.total_expense)} icon={TrendingDown} valueClassName="text-red-600" />,
-        <KpiCard key="transfers" label="Transfers" value={money(selectedCurrency, totals?.total_transfer)} icon={ArrowRightLeft} valueClassName="text-blue-600" />,
         <KpiCard key="net" label="Net" value={money(selectedCurrency, totals?.net)} icon={Wallet} />,
         <KpiCard key="count" label="Transactions" value={(totals?.transaction_count ?? 0).toLocaleString()} icon={Receipt} />,
+        <KpiCard key="expense" label="Total Expense" value={money(selectedCurrency, totals?.total_expense)} icon={TrendingDown} valueClassName="text-red-600" />,
+        <KpiCard key="income" label="Total Income" value={money(selectedCurrency, totals?.total_income)} icon={TrendingUp} valueClassName="text-green-600" />,
+        <KpiCard key="transfers" label="Transfers" value={money(selectedCurrency, totals?.total_transfer)} icon={ArrowRightLeft} valueClassName="text-blue-600" />,
     ]
 
     const donutCards = [
