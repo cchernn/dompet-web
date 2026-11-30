@@ -40,8 +40,9 @@ import {
 } from "@/api/accounts"
 import { useCachedResource } from "@/hooks/use-cached-resource"
 import { listAccountLocations, linkLocation, unlinkLocation } from "@/api/accountLocations"
-import { listLocations } from "@/api/locations"
+import { searchLocations } from "@/api/locations"
 import { useCurrentUserId, isOwnedBy } from "@/hooks/use-current-user-id"
+import { FILTER_OPTIONS_PAGE_SIZE } from "@/lib/filterConstants"
 import type { Account, AccountType, Location, AccountPatch } from "@/api/types"
 
 const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
@@ -70,7 +71,7 @@ function AccountEditPage() {
     const owned = isOwnedBy(account?.user_id, currentUserId)
     const [loading, setLoading] = useState(true)
     const [linkedLocations, setLinkedLocations] = useState<Location[]>([])
-    const { data: allLocationsData } = useCachedResource("locations:list", () => listLocations({ pageSize: 100 }))
+    const { data: allLocationsData } = useCachedResource("locations:search", () => searchLocations({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const allLocations = allLocationsData ?? []
     const [selectedLocationId, setSelectedLocationId] = useState("")
 
