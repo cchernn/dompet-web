@@ -26,6 +26,8 @@ export interface BillSearchParams {
 
 // Denormalized view used by the Bills list page -- joined category/account
 // names plus status/paid_amount/is_overdue derived from bill_payments.
+// Sorted by bill_date desc (newest first), id as a tie-breaker -- no
+// frontend control over this, just the backend's default.
 export const searchBills = ({ page = 1, pageSize = 25, q, category, account, isRecurring, status, documentStatus, from, to, seriesId }: BillSearchParams = {}) =>
     apiClient.get<BillSearchResult[]>("/bills/search", {
         page, page_size: pageSize, q, category, account,

@@ -124,7 +124,7 @@ function TransactionAddPage() {
     const { data: accountsData } = useCachedResource("accounts:search", () => searchAccounts({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
     const { data: categoriesData } = useCachedResource("categories:search", () => searchCategories({ pageSize: ACCOUNT_CATEGORY_PAGE_SIZE }))
     const { data: tagsData } = useCachedResource("tags:search", () => searchTags({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
-    const { data: attachmentsData } = useCachedResource("attachments:search", () => searchAttachments({ pageSize: 100 }))
+    const { data: attachmentsData } = useCachedResource("attachments:search", () => searchAttachments({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const { data: budgetsData } = useCachedResource("budgets:search", () => searchBudgets({ pageSize: FILTER_OPTIONS_PAGE_SIZE }))
     const accounts = accountsData ?? []
     const categories = categoriesData ?? []

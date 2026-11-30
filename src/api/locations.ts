@@ -6,9 +6,8 @@ import type { ListParams, SearchParams } from "@/api/accounts"
 export const listLocations = ({ page = 1, pageSize = 25, includeInactive = false }: ListParams = {}) =>
     apiClient.get<Location[]>("/locations", { page, page_size: pageSize, include_inactive: includeInactive || undefined })
 
-// Filter-dropdown/listing source. Unlike accounts/categories/tags/budgets,
-// locations keep the normal 100-row page-size ceiling (typeahead-only, per
-// the backend) — there's no raised ceiling for a one-shot full fetch here.
+// Filter-dropdown/listing source: up to 1000 rows in one call, same as
+// accounts/categories/tags/budgets.
 // user_id is an exact match, not an enum: pass the current user's id for
 // "mine", or the literal string "null" for public/shared rows.
 export const searchLocations = ({ page = 1, pageSize = 25, q, owner, type, country }: SearchParams & { owner?: string; type?: LocationType; country?: string } = {}) =>

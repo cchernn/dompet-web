@@ -6,8 +6,8 @@ import type { ListParams, SearchParams } from "@/api/accounts"
 export const listAttachments = ({ page = 1, pageSize = 25, includeInactive = false }: ListParams = {}) =>
     apiClient.get<Attachment[]>("/attachments", { page, page_size: pageSize, include_inactive: includeInactive || undefined })
 
-// Filter-dropdown/listing source. Like locations, attachments keep the
-// normal 100-row page-size ceiling (typeahead-only, per the backend).
+// Filter-dropdown/listing source: up to 1000 rows in one call, same as
+// tags/budgets, ordered by created_at desc (most recently uploaded first).
 export const searchAttachments = ({ page = 1, pageSize = 25, q }: SearchParams = {}) =>
     apiClient.get<AttachmentSearchResult[]>("/attachments/search", { page, page_size: pageSize, q })
 
